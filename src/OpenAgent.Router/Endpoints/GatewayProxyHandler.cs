@@ -55,12 +55,8 @@ internal static class GatewayProxyHandler
                 targetEndpoint,
                 httpClient,
                 requestConfig,
-                (_, proxyRequest) => userContext.IsAuthenticated
-                    ? ApplyAuthenticatedAsync(
-                        proxyRequest,
-                        new Uri(targetUrl),
-                        traceId)
-                    : ApplyAnonymousAsync(proxyRequest, new Uri(targetUrl), traceId)).ConfigureAwait(false);
+                (_, proxyRequest) => ForwardingContextBuilder.ApplyAsync(
+                    proxyRequest, new Uri(targetUrl), traceId)).ConfigureAwait(false);
         }
         catch
         {
@@ -96,29 +92,5 @@ internal static class GatewayProxyHandler
             context.Request.Path,
             AgentProblemDetails.ResolveTraceId(context),
             ("errorCode", (int)AgentErrorCode.DependencyUnavailable)));
-    }
-
-    private static ValueTask ApplyAuthenticatedAsync(
-        HttpRequestMessage proxyRequest,
-        Uri targetUri,
-        string traceId)
-    {
-        return ForwardingContextBuilder.ApplyAsync(
-            proxyRequest,
-            targetUri,
-            traceId);
-    }
-
-    private static ValueTask ApplyAnonymousAsync(
-        HttpRequestMessage proxyRequest,
-        Uri targetUri,
-        string traceId)
-    {
-        proxyRequest.RequestUri = targetUri;
-        if (!proxyRequest.Headers.Contains("X-Trace-Id"))
-        {
-            proxyRequest.Headers.TryAddWithoutValidation("X-Trace-Id", traceId);
-        }
-        return ValueTask.CompletedTask;
     }
 }

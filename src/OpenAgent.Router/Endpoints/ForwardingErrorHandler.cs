@@ -12,23 +12,22 @@ internal static class ForwardingErrorHandler
     /// Standard SDKs only understand the downstream's own error shape, so a failure that happens
     /// after the response has started is left as a cut stream; before that it is a plain problem response.
     /// </summary>
-    internal static async Task<IResult> HandleChatAsync(
+    internal static IResult HandleChatError(
         HttpContext context,
-        string? action,
+        string action,
         ForwarderError error,
         string targetEndpoint,
         string targetUrl,
         IAgentUserContext userContext,
         string? tenantId,
         string traceId,
-        ILogger logger,
-        CancellationToken cancellationToken)
+        ILogger logger)
     {
         var exception = context.GetForwarderErrorFeature()?.Exception;
         RouterLog.ForwardingFailed(
             logger, exception, error, context.Request.Path, targetEndpoint,
             targetUrl, userContext.UserId, tenantId, traceId);
-        RouterMeter.RecordForwardingFailure(action ?? "chat", error.ToString());
+        RouterMeter.RecordForwardingFailure(action, error.ToString());
         if (context.Response.HasStarted)
         {
             return Results.Empty;

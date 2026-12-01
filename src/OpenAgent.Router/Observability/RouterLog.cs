@@ -17,9 +17,6 @@ internal static partial class RouterLog
     [LoggerMessage(EventId = 3000, Level = LogLevel.Warning, Message = "Request rejected: user not authenticated. Action={Action}, Method={Method}, Path={Path}, TraceId={TraceId}")]
     public static partial void UnauthenticatedRequest(ILogger logger, string? action, string method, PathString path, string? traceId);
 
-    [LoggerMessage(EventId = 3001, Level = LogLevel.Warning, Message = "Request rejected: tenant mismatch. Action={Action}, UserId={UserId}, UserTenantId={UserTenantId}, HeaderTenantId={HeaderTenantId}, TraceId={TraceId}")]
-    public static partial void TenantMismatchRejected(ILogger logger, string? action, string userId, string? userTenantId, string headerTenantId, string? traceId);
-
     [LoggerMessage(EventId = 3002, Level = LogLevel.Warning, Message = "Request rejected by rate limiter. Action={Action}, ClientId={ClientId}, UserId={UserId}, TenantId={TenantId}, TraceId={TraceId}")]
     public static partial void RateLimited(ILogger logger, string? action, string clientId, string userId, string? tenantId, string? traceId);
 
@@ -70,20 +67,8 @@ internal static partial class RouterLog
 
     #region --- Service Discovery (RedisServiceDiscoveryRouteTable) ---
 
-    [LoggerMessage(EventId = 3010, Level = LogLevel.Debug, Message = "Redis not available, skipping dynamic service discovery")]
-    public static partial void RedisNotAvailableForDiscovery(ILogger logger);
-
-    [LoggerMessage(EventId = 3011, Level = LogLevel.Debug, Message = "No healthy engines found in snapshot")]
-    public static partial void NoHealthyEnginesInSnapshot(ILogger logger);
-
     [LoggerMessage(EventId = 3012, Level = LogLevel.Debug, Message = "Session affinity selected engine {EngineId} for conversation {ConversationId}")]
     public static partial void SessionAffinityEngineSelected(ILogger logger, string engineId, string conversationId);
-
-    [LoggerMessage(EventId = 3013, Level = LogLevel.Warning, Message = "Session affinity target engine {EngineId} not in healthy list, falling back to lowest load")]
-    public static partial void AffinityEngineNotInHealthyList(ILogger logger, string engineId);
-
-    [LoggerMessage(EventId = 3014, Level = LogLevel.Warning, Message = "No healthy engines found in Redis registry")]
-    public static partial void NoHealthyEnginesInRegistry(ILogger logger);
 
     [LoggerMessage(EventId = 3015, Level = LogLevel.Information, Message = "Selected engine {EngineId} at {Endpoint} with load {Load}")]
     public static partial void EngineSelected(ILogger logger, string engineId, string endpoint, int load);
@@ -174,28 +159,10 @@ internal static partial class RouterLog
 
     #endregion
 
-    #region --- Intent recognition and Provider HTTP ---
-
-    [LoggerMessage(EventId = 3035, Level = LogLevel.Information, Message = "Intent recognition started. ProviderId={ProviderId}, IntentAgentId={IntentAgentId}, CandidateCount={CandidateCount}, MessageLength={MessageLength}")]
-    public static partial void IntentRecognitionStarted(ILogger logger, string providerId, string intentAgentId, int candidateCount, int messageLength);
-
-    [LoggerMessage(EventId = 3036, Level = LogLevel.Information, Message = "Intent recognition completed. ProviderId={ProviderId}, IntentAgentId={IntentAgentId}, ProviderAgentId={ProviderAgentId}, Confidence={Confidence}, SelectedAgentId={SelectedAgentId}")]
-    public static partial void IntentRecognitionCompleted(ILogger logger, string providerId, string intentAgentId, string? providerAgentId, double confidence, string? selectedAgentId);
-
-    [LoggerMessage(EventId = 3037, Level = LogLevel.Warning, Message = "Intent recognition provider is unavailable. ProviderId={ProviderId}, IntentAgentId={IntentAgentId}")]
-    public static partial void IntentRecognitionProviderUnavailable(ILogger logger, string providerId, string intentAgentId);
-
-    [LoggerMessage(EventId = 3038, Level = LogLevel.Warning, Message = "Intent recognition timed out. ProviderId={ProviderId}, IntentAgentId={IntentAgentId}")]
-    public static partial void IntentRecognitionTimedOut(ILogger logger, string providerId, string intentAgentId);
-
-    public static void IntentRecognitionFailed(ILogger logger, Exception exception, string providerId, string intentAgentId) =>
-        IntentRecognitionFailedCore(logger, exception, providerId, intentAgentId, exception.GetType().FullName ?? "unknown");
+    #region --- Provider HTTP ---
 
     [LoggerMessage(EventId = 3040, Level = LogLevel.Information, Message = "Provider HTTP request. ProviderId={ProviderId}, Operation={Operation}, Method={Method}, Uri={Uri}, Headers={Headers}")]
     public static partial void ProviderHttpRequest(ILogger logger, string providerId, string operation, string method, string uri, string headers);
-
-    [LoggerMessage(EventId = 3041, Level = LogLevel.Debug, Message = "Provider HTTP request body. ProviderId={ProviderId}, Operation={Operation}, Body={Body}")]
-    public static partial void ProviderHttpRequestBody(ILogger logger, string providerId, string operation, string body);
 
     [LoggerMessage(EventId = 3042, Level = LogLevel.Information, Message = "Provider HTTP response. ProviderId={ProviderId}, Operation={Operation}, StatusCode={StatusCode}, Headers={Headers}")]
     public static partial void ProviderHttpResponse(ILogger logger, string providerId, string operation, int statusCode, string headers);
@@ -214,9 +181,6 @@ internal static partial class RouterLog
 
     public static void ProviderForwardingFailed(ILogger logger, Exception exception, string providerId, string? action, string uri, string traceId) =>
         ProviderForwardingFailedCore(logger, exception, providerId, action, uri, traceId, exception.GetType().FullName ?? "unknown");
-
-    [LoggerMessage(EventId = 3039, Level = LogLevel.Error, Message = "Intent recognition provider failed unexpectedly. ProviderId={ProviderId}, IntentAgentId={IntentAgentId}, ExceptionType={ExceptionType}")]
-    private static partial void IntentRecognitionFailedCore(ILogger logger, Exception exception, string providerId, string intentAgentId, string exceptionType);
 
     [LoggerMessage(EventId = 3048, Level = LogLevel.Error, Message = "Provider forwarding failed unexpectedly. ProviderId={ProviderId}, Action={Action}, Uri={Uri}, TraceId={TraceId}, ExceptionType={ExceptionType}")]
     private static partial void ProviderForwardingFailedCore(ILogger logger, Exception exception, string providerId, string? action, string uri, string traceId, string exceptionType);

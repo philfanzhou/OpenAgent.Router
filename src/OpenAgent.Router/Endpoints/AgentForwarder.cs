@@ -35,7 +35,6 @@ internal sealed class AgentForwarder(
         string? sessionId,
         CancellationToken cancellationToken)
     {
-        bool isStreaming = streaming;
         string action = streaming ? "stream" : "chat";
         long forwardingStarted = Stopwatch.GetTimestamp();
         IAgentUserContext userContext = context.RequestServices
@@ -51,7 +50,7 @@ internal sealed class AgentForwarder(
         if (target == null)
         {
             RouterMeter.RecordForward(action, succeeded: false);
-            if (isStreaming)
+            if (streaming)
             {
                 RouterMeter.RecordSseCompletion(
                     action,
@@ -67,7 +66,7 @@ internal sealed class AgentForwarder(
             return;
         }
 
-        ForwarderRequestConfig requestConfig = isStreaming
+        ForwarderRequestConfig requestConfig = streaming
             ? StreamingRequestConfig
             : DefaultRequestConfig;
         ForwarderError error;
@@ -97,7 +96,7 @@ internal sealed class AgentForwarder(
                 target.RequestUri.ToString(),
                 traceId);
             RouterMeter.RecordForward(action, succeeded: false);
-            if (isStreaming)
+            if (streaming)
             {
                 RouterMeter.RecordSseCompletion(
                     action,
@@ -122,7 +121,7 @@ internal sealed class AgentForwarder(
             return;
         }
         RouterMeter.RecordForward(action, succeeded);
-        if (isStreaming)
+        if (streaming)
         {
             RouterMeter.RecordSseCompletion(
                 action,
@@ -138,7 +137,7 @@ internal sealed class AgentForwarder(
         healthTracker.ReportFailure(target.DestinationPrefix);
         Observability.RouterLog.DownstreamQuarantined(logger, target.DestinationPrefix);
 
-        IResult result = await ForwardingErrorHandler.HandleChatAsync(
+        IResult result = ForwardingErrorHandler.HandleChatError(
             context,
             action,
             error,
@@ -147,8 +146,7 @@ internal sealed class AgentForwarder(
             userContext,
             tenantId,
             traceId,
-            logger,
-            cancellationToken).ConfigureAwait(false);
+            logger);
         await result.ExecuteAsync(context).ConfigureAwait(false);
     }
 
