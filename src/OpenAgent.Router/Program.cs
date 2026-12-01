@@ -5,7 +5,6 @@ using OpenAgent.Router;
 using OpenAgent.Router.Security;
 using OpenAgent.Router.Middleware;
 using OpenAgent.Router.Models;
-using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 

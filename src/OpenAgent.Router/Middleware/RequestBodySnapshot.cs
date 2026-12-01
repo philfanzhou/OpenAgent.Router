@@ -8,7 +8,6 @@ namespace OpenAgent.Router.Middleware;
 internal sealed record RequestBodySnapshot(
     bool IsOversized,
     bool IsJson,
-    int Length,
     byte[] CanonicalBody,
     string Digest)
 {
@@ -30,21 +29,6 @@ internal sealed record RequestBodySnapshot(
             context.RequestAborted);
         context.Items[ItemKey] = created;
         return created;
-    }
-
-    internal static bool TryGet(
-        HttpContext context,
-        out Task<RequestBodySnapshot> snapshotTask)
-    {
-        if (context.Items.TryGetValue(ItemKey, out object? value)
-            && value is Task<RequestBodySnapshot> existing)
-        {
-            snapshotTask = existing;
-            return true;
-        }
-
-        snapshotTask = null!;
-        return false;
     }
 
     internal static bool IsJsonContentType(HttpRequest request)
@@ -72,9 +56,7 @@ internal sealed record RequestBodySnapshot(
 
         if (request.ContentLength > maxBodyBytes)
         {
-            return new RequestBodySnapshot(true, true, checked((int)Math.Min(
-                request.ContentLength.Value,
-                int.MaxValue)), [], string.Empty);
+            return new RequestBodySnapshot(true, true, [], string.Empty);
         }
 
         request.EnableBuffering();
@@ -109,7 +91,7 @@ internal sealed record RequestBodySnapshot(
 
         if (body.Length > maxBodyBytes)
         {
-            return new RequestBodySnapshot(true, true, checked((int)body.Length), [], string.Empty);
+            return new RequestBodySnapshot(true, true, [], string.Empty);
         }
 
         byte[] rawBody = body.ToArray();
@@ -126,19 +108,18 @@ internal sealed record RequestBodySnapshot(
             return new RequestBodySnapshot(
                 false,
                 true,
-                rawBody.Length,
                 canonicalBody,
                 Convert.ToHexString(SHA256.HashData(canonicalBody)).ToLowerInvariant());
         }
         catch (JsonException)
         {
-            return Empty(isJson: true) with { Length = rawBody.Length };
+            return Empty(isJson: true);
         }
     }
 
     private static RequestBodySnapshot Empty(bool isJson)
     {
-        return new RequestBodySnapshot(false, isJson, 0, [], string.Empty);
+        return new RequestBodySnapshot(false, isJson, [], string.Empty);
     }
 
     private static void WriteCanonical(Utf8JsonWriter writer, JsonElement element)
@@ -221,15 +202,6 @@ internal static class RouterCacheKeyFactory
         string clientKey)
     {
         return $"openagent:router:idempotency:v1:{Hash(string.Join('\n', tenantId, userId, route, clientKey))}";
-    }
-
-    internal static string GetQueryKey(
-        string tenantId,
-        string userId,
-        string route,
-        string requestDigest)
-    {
-        return $"openagent:router:query-cache:v1:{Hash(string.Join('\n', tenantId, userId, route, requestDigest))}";
     }
 
     private static string Hash(string value)

@@ -71,7 +71,7 @@ public class RouterServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void AddRouterRuntime_WithoutRedis_RegistersOperationalMemoryCaches()
+    public void AddRouterRuntime_WithoutRedis_RegistersIdempotencyStore()
     {
         IConfiguration configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(CreateValidSettings())
@@ -81,10 +81,8 @@ public class RouterServiceCollectionExtensionsTests
         services.AddRouterRuntime(configuration);
         using ServiceProvider provider = services.BuildServiceProvider();
 
-        IQueryCache queryCache = provider.GetRequiredService<IQueryCache>();
         IIdempotencyStore idempotencyStore = provider.GetRequiredService<IIdempotencyStore>();
 
-        Assert.IsType<RouterQueryCache>(queryCache);
         Assert.IsType<IdempotencyStore>(idempotencyStore);
     }
 

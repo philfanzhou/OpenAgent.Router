@@ -51,7 +51,6 @@ public static class RouterServiceCollectionExtensions
         services.AddSingleton<ChatSessionTracker>();
         services.AddSingleton(new RouterCacheSettings(configuration));
         services.AddSingleton<IIdempotencyStore, IdempotencyStore>();
-        services.AddSingleton<IQueryCache, RouterQueryCache>();
 
         var redisConnectionString = configuration.GetConnectionString("Redis");
         if (!string.IsNullOrEmpty(redisConnectionString))
