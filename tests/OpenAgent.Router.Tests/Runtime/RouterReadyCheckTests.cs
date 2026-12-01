@@ -75,6 +75,7 @@ public class RouterReadyCheckTests
     private sealed class StubHealthTracker : IEndpointHealthTracker
     {
         public bool IsAvailable(string endpoint) => true;
+        public bool ReportChatResponse(string endpoint, int statusCode) => false;
         public void ReportSuccess(string endpoint) { }
         public void ReportFailure(string endpoint) { }
     }

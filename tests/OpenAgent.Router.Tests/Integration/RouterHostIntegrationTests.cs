@@ -3,6 +3,13 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using OpenAgent.Router.Routing;
+using StackExchange.Redis;
 using Xunit;
 
 namespace OpenAgent.Router.Tests.Integration;
@@ -402,6 +409,66 @@ public sealed class RouterHostIntegrationTests : IClassFixture<RouterHostFixture
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Contains("openagent_router_forwarding_failures_total", metrics, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CompletedHttp503ResponsesRouteNewConversationsToHealthyEngineUntilReady()
+    {
+        await using var a = new TestEngineHost("A") { ChatStatusCode = 503, Ready = false };
+        await using var b = new TestEngineHost("B");
+        await a.StartAsync();
+        await b.StartAsync();
+        var config = new ConfigurationBuilder().Build();
+        var health = new EndpointHealthTracker(2, TimeSpan.Zero, TimeProvider.System);
+        var db = new Mock<IDatabase>();
+        db.Setup(d => d.SetMembersAsync(EngineRegistrySnapshotCache.RegistryIndexKey, CommandFlags.None))
+            .ReturnsAsync(new RedisValue[] { "A", "B" });
+        RedisValue Entry(string id, string endpoint) => JsonSerializer.Serialize(new
+        {
+            EngineId = id, Host = "127.0.0.1", Port = new Uri(endpoint).Port, LastHeartbeat = DateTime.UtcNow
+        });
+        db.Setup(d => d.StringGetAsync(It.IsAny<RedisKey[]>(), CommandFlags.None))
+            .ReturnsAsync(new[] { Entry("A", a.Endpoint), Entry("B", b.Endpoint) });
+        var redis = new Mock<IConnectionMultiplexer>();
+        redis.Setup(m => m.GetDatabase(It.IsAny<int>(), It.IsAny<object>())).Returns(db.Object);
+        using var snapshot = new EngineRegistrySnapshotCache(redis.Object, NullLogger<EngineRegistrySnapshotCache>.Instance, config);
+        await snapshot.RefreshAsync();
+        Assert.Equal(2, snapshot.Snapshot.Count);
+        var routes = new RedisServiceDiscoveryRouteTable(snapshot, NullLogger<RedisServiceDiscoveryRouteTable>.Instance,
+            new JumpHashConsistentHashRing(), health);
+        using var original = _fixture.CreateFactory(engineEndpoint: a.Endpoint);
+        using var factory = original.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IRouteTable>(routes);
+            services.AddSingleton<IEndpointHealthTracker>(health);
+        }));
+        using var client = factory.CreateClient();
+        int requestNumber = 0;
+        async Task<HttpStatusCode> Chat()
+        {
+            using var request = CreateChatRequest("new conversation " + ++requestNumber);
+            using var response = await client.SendAsync(request);
+            return response.StatusCode;
+        }
+        for (int attempt = 0; attempt < 64 && a.ChatRequestCount < 2; attempt++)
+        {
+            var status = await Chat();
+            Assert.True(status is HttpStatusCode.OK or HttpStatusCode.ServiceUnavailable, $"Unexpected chat response {status}");
+        }
+        Assert.Equal(2, a.ChatRequestCount);
+        Assert.False(health.IsAvailable(a.Endpoint));
+        int healthyBefore = b.ChatRequestCount;
+        for (int i = 0; i < 5; i++) Assert.Equal(HttpStatusCode.OK, await Chat());
+        Assert.Equal(healthyBefore + 5, b.ChatRequestCount);
+        using var probe = new EngineReadinessProbe(config, NullLogger<EngineReadinessProbe>.Instance);
+        await health.ProbeDueEndpointsAsync(probe, default);
+        Assert.False(health.IsAvailable(a.Endpoint));
+        a.Ready = true;
+        a.ChatStatusCode = 200;
+        await health.ProbeDueEndpointsAsync(probe, default);
+        for (int attempt = 0; attempt < 64 && a.ChatRequestCount == 2; attempt++)
+            Assert.Equal(HttpStatusCode.OK, await Chat());
+        Assert.True(a.ChatRequestCount > 2);
     }
 
     private static HttpRequestMessage CreateChatRequest(

@@ -48,7 +48,7 @@ internal sealed class AgentForwarder(
             tenantId,
             sessionId,
             cancellationToken).ConfigureAwait(false);
-        if (target == null)
+        if (target == null || !healthTracker.IsAvailable(target.DestinationPrefix))
         {
             RouterMeter.RecordForward(action, succeeded: false);
             if (isStreaming)
@@ -121,17 +121,21 @@ internal sealed class AgentForwarder(
         {
             return;
         }
-        RouterMeter.RecordForward(action, succeeded);
+        bool served = succeeded && context.Response.StatusCode != StatusCodes.Status503ServiceUnavailable;
+        RouterMeter.RecordForward(action, served);
         if (isStreaming)
         {
             RouterMeter.RecordSseCompletion(
                 action,
                 Stopwatch.GetElapsedTime(forwardingStarted),
-                succeeded);
+                served);
         }
         if (succeeded)
         {
-            healthTracker.ReportSuccess(target.DestinationPrefix);
+            if (healthTracker.ReportChatResponse(target.DestinationPrefix, context.Response.StatusCode))
+            {
+                logger.LogWarning("Engine {Endpoint} quarantined after consecutive HTTP 503 chat responses", target.DestinationPrefix);
+            }
             return;
         }
 

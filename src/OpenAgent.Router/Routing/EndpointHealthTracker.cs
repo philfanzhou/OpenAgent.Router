@@ -5,6 +5,8 @@ namespace OpenAgent.Router.Routing;
 internal sealed class EndpointHealthTracker : IEndpointHealthTracker
 {
     private readonly ConcurrentDictionary<string, FailureState> _failures = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, HttpFailureState> _httpFailures = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _httpLock = new();
     private readonly int _failureThreshold;
     private readonly TimeSpan _quarantineDuration;
     private readonly TimeProvider _timeProvider;
@@ -30,6 +32,11 @@ internal sealed class EndpointHealthTracker : IEndpointHealthTracker
 
     public bool IsAvailable(string endpoint)
     {
+        lock (_httpLock)
+        {
+            if (_httpFailures.TryGetValue(endpoint, out var http) && http.ProbeAfter.HasValue)
+                return false;
+        }
         if (!_failures.TryGetValue(endpoint, out FailureState? state))
         {
             return true;
@@ -48,6 +55,57 @@ internal sealed class EndpointHealthTracker : IEndpointHealthTracker
 
         return false;
     }
+
+    // Only completed chat responses affect the consecutive-503 count. A readiness
+    // poll of a healthy sibling or an unrelated gateway request cannot reset it.
+    public bool ReportChatResponse(string endpoint, int statusCode)
+    {
+        lock (_httpLock)
+        {
+            _httpFailures.TryGetValue(endpoint, out var previous);
+            if (previous?.ProbeAfter != null) return false;
+            if (statusCode != StatusCodes.Status503ServiceUnavailable)
+            {
+                _httpFailures.Remove(endpoint);
+                ReportSuccess(endpoint);
+                return false;
+            }
+
+            int count = (previous?.Count ?? 0) + 1;
+            bool quarantine = count >= Math.Max(2, _failureThreshold);
+            _httpFailures[endpoint] = new(count, quarantine ? _timeProvider.GetUtcNow() + _quarantineDuration : null);
+            return quarantine;
+        }
+    }
+
+    internal async Task ProbeDueEndpointsAsync(IEngineReadinessProbe probe, CancellationToken cancellationToken)
+    {
+        string[] due;
+        lock (_httpLock)
+        {
+            due = _httpFailures.Where(entry => entry.Value.ProbeAfter <= _timeProvider.GetUtcNow())
+                .Select(entry => entry.Key).ToArray();
+        }
+        foreach (string endpoint in due)
+        {
+            bool ready = await probe.IsReadyAsync(endpoint, cancellationToken).ConfigureAwait(false);
+            lock (_httpLock)
+            {
+                if (ready)
+                {
+                    _httpFailures.Remove(endpoint);
+                    ReportSuccess(endpoint);
+                }
+                else
+                {
+                    var state = _httpFailures[endpoint];
+                    _httpFailures[endpoint] = state with { ProbeAfter = _timeProvider.GetUtcNow() + _quarantineDuration };
+                }
+            }
+        }
+    }
+
+    private sealed record HttpFailureState(int Count, DateTimeOffset? ProbeAfter);
 
     public void ReportSuccess(string endpoint)
     {

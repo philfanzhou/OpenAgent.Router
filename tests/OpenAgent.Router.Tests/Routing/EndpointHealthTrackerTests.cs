@@ -24,6 +24,42 @@ public class EndpointHealthTrackerTests
         Assert.True(tracker.IsAvailable("http://engine"));
     }
 
+    [Fact]
+    public async Task Consecutive503s_ExcludeOnlyFailedEngineUntilSuccessfulProbe()
+    {
+        var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
+        var tracker = new EndpointHealthTracker(3, TimeSpan.FromSeconds(30), clock);
+        string[] engines = ["http://a", "http://b"];
+        string Pick() => engines.First(tracker.IsAvailable);
+        Assert.False(tracker.ReportChatResponse(Pick(), 503));
+        tracker.ReportChatResponse(Pick(), 200);
+        Assert.False(tracker.ReportChatResponse(Pick(), 503));
+        Assert.False(tracker.ReportChatResponse(Pick(), 503));
+        Assert.True(tracker.ReportChatResponse(Pick(), 503));
+        Assert.Equal(engines[1], Pick());
+
+        clock.Advance(TimeSpan.FromSeconds(31));
+        tracker.ReportSuccess(engines[0]);
+        tracker.ReportChatResponse(engines[0], 200);
+        var probe = new RecoveryProbe();
+        await tracker.ProbeDueEndpointsAsync(probe, default);
+        Assert.Equal(engines[1], Pick());
+        probe.Ready = true;
+        clock.Advance(TimeSpan.FromSeconds(31));
+        await tracker.ProbeDueEndpointsAsync(probe, default);
+        Assert.Equal(engines[0], Pick());
+    }
+
+    private sealed class RecoveryProbe : IEngineReadinessProbe
+    {
+        public bool Ready { get; set; }
+        public Task<bool> IsReadyAsync(string endpoint, CancellationToken cancellationToken = default)
+        {
+            Assert.Equal("http://a", endpoint);
+            return Task.FromResult(Ready);
+        }
+    }
+
     private sealed class MutableTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => utcNow;
