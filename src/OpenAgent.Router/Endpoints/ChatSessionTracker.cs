@@ -32,8 +32,14 @@ internal sealed class ChatSessionTracker(IConversationProviderResolver conversat
         }
         if (info.HasAssistantTurn && info.FirstUserText != null)
         {
-            return (await conversations.TryResolveAsync(context, Fingerprint(context, info), cancellationToken)
-                .ConfigureAwait(false))?.SessionId;
+            var match = await conversations.TryResolveAsync(context, Fingerprint(context, info), cancellationToken)
+                .ConfigureAwait(false);
+            if (match?.SessionId == string.Empty)
+            {
+                throw new AgentRoutingException(StatusCodes.Status409Conflict, RouterErrorCodes.AmbiguousSession,
+                    $"Multiple sessions have this first message. Provide the {SessionHeader} header.");
+            }
+            return match?.SessionId;
         }
         return null;
     }
@@ -50,8 +56,16 @@ internal sealed class ChatSessionTracker(IConversationProviderResolver conversat
         }
         else if (!info.HasAssistantTurn && info.FirstUserText != null)
         {
-            await conversations.OverwriteAsync(context, Fingerprint(context, info), selection.ProviderId,
-                selection.AgentId!, selection.ConversationId!, cancellationToken).ConfigureAwait(false);
+            string key = Fingerprint(context, info);
+            // Bind is first-writer-wins across Router replicas. Once a second session
+            // shares this prefix, no writer may replace the ambiguity marker with a session.
+            var first = await conversations.BindAsync(context, key, selection.ProviderId, selection.AgentId!,
+                cancellationToken, selection.ConversationId).ConfigureAwait(false);
+            if (first.SessionId != selection.ConversationId)
+            {
+                await conversations.OverwriteAsync(context, key, selection.ProviderId, selection.AgentId!,
+                    string.Empty, cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 

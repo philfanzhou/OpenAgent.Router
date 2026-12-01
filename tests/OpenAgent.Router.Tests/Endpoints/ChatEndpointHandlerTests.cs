@@ -102,11 +102,50 @@ public class ChatEndpointHandlerTests
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, context.Response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("ChatCompletions")]
+    [InlineData("Messages")]
+    public async Task DuplicateFirstMessage_RequiresHeaderBeforeForwarding(string name)
+    {
+        var protocol = Enum.Parse<ChatProtocol>(name);
+        var tracker = new ChatSessionTracker(new InMemoryConversationResolver());
+        var forwarder = new RecordingForwarder();
+        const string followup = """{"messages":[{"role":"user","content":"refund my order"},{"role":"assistant","content":"ok"},{"role":"user","content":"when?"}]}""";
+        foreach (string id in new[] { "a", "b" })
+        {
+            await HandleAsync(protocol, CreateContext(Body), new StubSelection(new AgentSelection("finance", "partner", id)),
+                forwarder, Authenticated, tracker);
+            if (id == "a")
+            {
+                var single = new StubSelection(new AgentSelection("finance", "partner", id));
+                await HandleAsync(protocol, CreateContext(followup), single, forwarder, Authenticated, tracker);
+                Assert.Equal("a", single.ConversationId);
+            }
+        }
+        int calls = forwarder.CallCount;
+        var ambiguous = CreateContext(followup);
+        var result = await HandleAsync(protocol, ambiguous, new StubSelection(null), forwarder, Authenticated, tracker);
+        await result.ExecuteAsync(ambiguous);
+        Assert.Equal(409, ambiguous.Response.StatusCode);
+        Assert.Equal(calls, forwarder.CallCount);
+        ambiguous.Response.Body.Position = 0;
+        Assert.Contains("X-Session-Id", await new StreamReader(ambiguous.Response.Body).ReadToEndAsync());
+
+        foreach (string id in new[] { "a", "b" })
+        {
+            var explicitRequest = CreateContext(followup);
+            explicitRequest.Request.Headers["X-Session-Id"] = id;
+            var selection = new StubSelection(new AgentSelection("finance", "partner", id));
+            await HandleAsync(protocol, explicitRequest, selection, forwarder, Authenticated, tracker);
+            Assert.Equal(id, selection.ConversationId);
+        }
+    }
+
     private static Task<IResult> HandleAsync(
         ChatProtocol protocol, HttpContext context, IAgentSelectionService selection,
-        IAgentForwarder forwarder, IAgentUserContext user) =>
+        IAgentForwarder forwarder, IAgentUserContext user, ChatSessionTracker? tracker = null) =>
         ChatEndpointHandler.HandleAsync(
-            protocol, context, selection, new ChatSessionTracker(new InMemoryConversationResolver()),
+            protocol, context, selection, tracker ?? new ChatSessionTracker(new InMemoryConversationResolver()),
             new StubRegistry(new StubProvider("partner")), forwarder, user,
             NullLogger.Instance, CancellationToken.None);
 
@@ -127,6 +166,7 @@ public class ChatEndpointHandlerTests
 
     private sealed class StubSelection(object? outcome) : IAgentSelectionService
     {
+        public string? ConversationId { get; private set; }
         public string? Message { get; private set; }
         public string? ExplicitAgentId { get; private set; }
         public ChatProtocol? Protocol { get; private set; }
@@ -134,6 +174,7 @@ public class ChatEndpointHandlerTests
         public Task<AgentSelection?> SelectAsync(string message, string? conversationId, string? explicitAgentId,
             CancellationToken cancellationToken, string? authenticationToken = null, ChatProtocol? protocol = null)
         {
+            ConversationId = conversationId;
             Message = message;
             ExplicitAgentId = explicitAgentId;
             Protocol = protocol;
