@@ -51,6 +51,7 @@ public class RouterMeterTests
             "Fail_Closed"));
         RouterMeter.RecordDownstreamProbe("Not_Ready");
         RouterMeter.RecordProviderSelection("Explicit");
+        RouterMeter.RecordProviderSelection("trivial");
         RouterMeter.RecordAclDenial();
         RouterMeter.RecordCacheHit("Query");
 
@@ -93,6 +94,9 @@ public class RouterMeterTests
         Assert.Contains(measurements, measurement =>
             measurement.Name == "openagent_router_provider_selections_total"
             && Equals(measurement.Tags["source"], "explicit"));
+        Assert.Contains(measurements, measurement =>
+            measurement.Name == "openagent_router_provider_selections_total"
+            && Equals(measurement.Tags["source"], "trivial"));
         Assert.Contains(measurements, measurement =>
             measurement.Name == "openagent_router_acl_denials_total"
             && Equals(measurement.Tags["reason"], "agent_acl"));

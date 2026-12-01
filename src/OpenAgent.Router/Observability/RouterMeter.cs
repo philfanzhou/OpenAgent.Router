@@ -132,6 +132,7 @@ internal static class RouterMeter
         "conversation" => "conversation",
         "intent" => "intent",
         "model" => "model",
+        "trivial" => "trivial",
         "fallback" => "fallback",
         "unavailable" => "unavailable",
         _ => "other"

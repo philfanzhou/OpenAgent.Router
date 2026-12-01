@@ -32,29 +32,40 @@ internal static class ChatRequestParser
                 RouterErrorCodes.InvalidRoutingRequest, "The request body must contain valid JSON");
         }
 
-        List<(string Role, string Text)> turns = [];
+        string? firstUser = null;
+        string lastUser = string.Empty;
+        bool hasAssistantTurn = false;
         if (protocol == ChatProtocol.Responses && root["input"] is JsonValue { } plain
-            && plain.TryGetValue(out string? inputText))
+            && plain.TryGetValue(out string? inputText) && inputText.Length > 0)
         {
-            turns.Add(("user", inputText));
+            firstUser = lastUser = inputText;
         }
         else if (root[protocol == ChatProtocol.Responses ? "input" : "messages"] is JsonArray items)
         {
             foreach (JsonObject item in items.OfType<JsonObject>())
             {
-                turns.Add((ReadString(item["role"]) ?? string.Empty, TextOf(item["content"])));
+                string? role = ReadString(item["role"]);
+                string text = TextOf(item["content"]);
+                if (role == "assistant")
+                {
+                    hasAssistantTurn = true;
+                }
+                else if (role == "user" && text.Length > 0)
+                {
+                    firstUser ??= text;
+                    lastUser = text;
+                }
             }
         }
 
-        string? firstUser = turns.FirstOrDefault(turn => turn.Role == "user" && turn.Text.Length > 0).Text;
         return new ChatRequestInfo(
             root,
             ReadString(root["model"]),
             root["stream"] is JsonValue stream && stream.TryGetValue(out bool streaming) && streaming,
             ReadString(root["previous_response_id"]),
-            turns.LastOrDefault(turn => turn.Role == "user" && turn.Text.Length > 0).Text ?? string.Empty,
+            lastUser,
             firstUser,
-            turns.Any(turn => turn.Role == "assistant"));
+            hasAssistantTurn);
     }
 
     private static string? ReadString(JsonNode? node) =>
