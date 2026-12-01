@@ -24,10 +24,6 @@ internal sealed class RouterCacheSettings
             section.GetValue("IdempotencyPendingTtlSeconds", 120),
             5,
             15 * 60));
-        QueryTimeToLive = TimeSpan.FromSeconds(Math.Clamp(
-            section.GetValue("QueryTtlSeconds", 300),
-            1,
-            24 * 60 * 60));
     }
 
     internal int MaxRequestBodyBytes { get; }
@@ -37,6 +33,4 @@ internal sealed class RouterCacheSettings
     internal TimeSpan IdempotencyTimeToLive { get; }
 
     internal TimeSpan IdempotencyPendingTimeToLive { get; }
-
-    internal TimeSpan QueryTimeToLive { get; }
 }
