@@ -59,6 +59,18 @@ public class ChatRequestParserTests
     }
 
     [Theory]
+    [InlineData("{\"input\":\"\"}", false)]
+    [InlineData("{\"input\":[{\"role\":\"user\",\"content\":\"\"},{\"role\":\"assistant\"}]}", true)]
+    public void Responses_WithoutUserText_PreservesEmptyRoutingFields(string body, bool hasAssistantTurn)
+    {
+        ChatRequestInfo info = Parse(ChatProtocol.Responses, body);
+
+        Assert.Null(info.FirstUserText);
+        Assert.Equal(string.Empty, info.LastUserText);
+        Assert.Equal(hasAssistantTurn, info.HasAssistantTurn);
+    }
+
+    [Theory]
     [InlineData("not json")]
     [InlineData("[1,2]")]
     public void InvalidBody_IsRejectedAsBadRequest(string body)
