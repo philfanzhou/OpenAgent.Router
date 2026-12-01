@@ -15,7 +15,9 @@ public static class RouterServiceCollectionExtensions
         IConfiguration configuration)
     {
         services.AddSingleton<IConsistentHashRing, JumpHashConsistentHashRing>();
-        services.AddSingleton<IEndpointHealthTracker, EndpointHealthTracker>();
+        services.AddSingleton<EndpointHealthTracker>();
+        services.AddSingleton<IEndpointHealthTracker>(provider => provider.GetRequiredService<EndpointHealthTracker>());
+        services.AddHostedService<EndpointRecoveryService>();
         services.AddSingleton<IEngineReadinessProbe, EngineReadinessProbe>();
         services.AddOptions<IntentRecognitionOptions>()
             .Bind(configuration.GetSection(IntentRecognitionOptions.SectionName))

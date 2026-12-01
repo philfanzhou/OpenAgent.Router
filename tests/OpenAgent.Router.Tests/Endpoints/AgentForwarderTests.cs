@@ -142,6 +142,7 @@ public class AgentForwarderTests
     private sealed class StubEndpointHealthTracker : IEndpointHealthTracker
     {
         public bool IsAvailable(string endpoint) => true;
+        public bool ReportChatResponse(string endpoint, int statusCode) => false;
         public void ReportSuccess(string endpoint) { }
         public void ReportFailure(string endpoint) { }
     }
@@ -151,6 +152,7 @@ public class AgentForwarderTests
         public List<string> Failures { get; } = [];
 
         public bool IsAvailable(string endpoint) => true;
+        public bool ReportChatResponse(string endpoint, int statusCode) => false;
         public void ReportSuccess(string endpoint) { }
         public void ReportFailure(string endpoint) => Failures.Add(endpoint);
     }
