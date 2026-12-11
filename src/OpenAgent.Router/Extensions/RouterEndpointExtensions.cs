@@ -49,15 +49,7 @@ public static class RouterEndpointExtensions
             IAgentUserContext userContext,
             IRouteTable routeTable,
             ILogger<Program> logger) =>
-            GatewayProxyHandler.HandleAsync(
-                context,
-                forwarder,
-                userContext,
-                routeTable,
-                logger,
-                httpClient,
-                requestConfig,
-                requireAuthentication: true))
+            ForwardToGateway(context, forwarder, userContext, routeTable, logger, httpClient, requestConfig))
             .WithName("RouterCurrentUser")
             .WithTags("Agent Catalog");
         // File assets are owned by Engine, but clients use the Router as their
@@ -72,15 +64,7 @@ public static class RouterEndpointExtensions
                 IAgentUserContext userContext,
                 IRouteTable routeTable,
                 ILogger<Program> logger) =>
-                GatewayProxyHandler.HandleAsync(
-                    context,
-                    forwarder,
-                    userContext,
-                    routeTable,
-                    logger,
-                    httpClient,
-                    requestConfig,
-                    requireAuthentication: true))
+                ForwardToGateway(context, forwarder, userContext, routeTable, logger, httpClient, requestConfig))
             .WithName("RouterFiles")
             .WithTags("Files");
         IHostEnvironment environment = app.ServiceProvider.GetRequiredService<IHostEnvironment>();
@@ -98,18 +82,28 @@ public static class RouterEndpointExtensions
                     IAgentUserContext userContext,
                     IRouteTable routeTable,
                     ILogger<Program> logger) =>
-                    GatewayProxyHandler.HandleAsync(
-                        context,
-                        forwarder,
-                        userContext,
-                        routeTable,
-                        logger,
-                        httpClient,
-                        requestConfig,
-                        requireAuthentication: true))
+                    ForwardToGateway(context, forwarder, userContext, routeTable, logger, httpClient, requestConfig))
                 .WithName("RouterAdminProxy")
                 .WithTags("Admin");
         }
         return app;
     }
+
+    private static Task<IResult> ForwardToGateway(
+        HttpContext context,
+        IHttpForwarder forwarder,
+        IAgentUserContext userContext,
+        IRouteTable routeTable,
+        ILogger<Program> logger,
+        HttpMessageInvoker httpClient,
+        ForwarderRequestConfig requestConfig) =>
+        GatewayProxyHandler.HandleAsync(
+            context,
+            forwarder,
+            userContext,
+            routeTable,
+            logger,
+            httpClient,
+            requestConfig,
+            requireAuthentication: true);
 }
