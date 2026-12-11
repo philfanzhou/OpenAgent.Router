@@ -50,14 +50,7 @@ internal sealed class AgentForwarder(
             cancellationToken).ConfigureAwait(false);
         if (target == null)
         {
-            RouterMeter.RecordForward(action, succeeded: false);
-            if (isStreaming)
-            {
-                RouterMeter.RecordSseCompletion(
-                    action,
-                    Stopwatch.GetElapsedTime(forwardingStarted),
-                    succeeded: false);
-            }
+            RecordForwardOutcome(action, succeeded: false, isStreaming, forwardingStarted);
             await RouterProblem.WriteAsync(
                 context,
                 RouterProblem.From(new AgentRoutingException(
@@ -96,14 +89,7 @@ internal sealed class AgentForwarder(
                 action,
                 target.RequestUri.ToString(),
                 traceId);
-            RouterMeter.RecordForward(action, succeeded: false);
-            if (isStreaming)
-            {
-                RouterMeter.RecordSseCompletion(
-                    action,
-                    Stopwatch.GetElapsedTime(forwardingStarted),
-                    succeeded: false);
-            }
+            RecordForwardOutcome(action, succeeded: false, isStreaming, forwardingStarted);
             throw;
         }
         RouterLog.ProviderForwardingResponse(
@@ -121,14 +107,7 @@ internal sealed class AgentForwarder(
         {
             return;
         }
-        RouterMeter.RecordForward(action, succeeded);
-        if (isStreaming)
-        {
-            RouterMeter.RecordSseCompletion(
-                action,
-                Stopwatch.GetElapsedTime(forwardingStarted),
-                succeeded);
-        }
+        RecordForwardOutcome(action, succeeded, isStreaming, forwardingStarted);
         if (succeeded)
         {
             healthTracker.ReportSuccess(target.DestinationPrefix);
@@ -153,6 +132,25 @@ internal sealed class AgentForwarder(
     }
 
     public void Dispose() => _httpClient.Dispose();
+
+    /// <summary>
+    /// Records the forwarding outcome and, for streamed responses, the SSE completion duration.
+    /// </summary>
+    private static void RecordForwardOutcome(
+        string action,
+        bool succeeded,
+        bool isStreaming,
+        long forwardingStarted)
+    {
+        RouterMeter.RecordForward(action, succeeded);
+        if (isStreaming)
+        {
+            RouterMeter.RecordSseCompletion(
+                action,
+                Stopwatch.GetElapsedTime(forwardingStarted),
+                succeeded);
+        }
+    }
 
     /// <summary>
     /// YARP 的取消类错误既可能来自客户端断开，也可能来自下游取消；
