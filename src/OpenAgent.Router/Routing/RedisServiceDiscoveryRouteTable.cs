@@ -5,6 +5,8 @@ namespace OpenAgent.Router;
 
 internal sealed class RedisServiceDiscoveryRouteTable : IRouteTable
 {
+    private const string EndpointScheme = "http://";
+
     private readonly EngineRegistrySnapshotCache _snapshotCache;
     private readonly ILogger<RedisServiceDiscoveryRouteTable> _logger;
     private readonly IConsistentHashRing _hashRing;
@@ -109,5 +111,5 @@ internal sealed class RedisServiceDiscoveryRouteTable : IRouteTable
     }
 
     private static string BuildEndpoint(EngineRegistryEntry entry) =>
-        $"http://{entry.Host}:{entry.Port}";
+        $"{EndpointScheme}{entry.Host}:{entry.Port}";
 }
