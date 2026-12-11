@@ -13,6 +13,7 @@ internal sealed record RequestBodySnapshot(
     string Digest)
 {
     private const string ItemKey = "RouterRequestBodySnapshot";
+    private const int RentBufferSize = 81920;
 
     internal static Task<RequestBodySnapshot> GetAsync(
         HttpContext context,
@@ -78,7 +79,7 @@ internal sealed record RequestBodySnapshot(
         }
 
         request.EnableBuffering();
-        byte[] rented = ArrayPool<byte>.Shared.Rent(81920);
+        byte[] rented = ArrayPool<byte>.Shared.Rent(RentBufferSize);
         using MemoryStream body = new();
         try
         {
@@ -188,6 +189,10 @@ internal sealed record RequestBodySnapshot(
 
 internal static class RouterCacheKeyFactory
 {
+    private const string AgentIdHeader = "X-Agent-Id";
+    private const string SessionIdHeader = "X-Session-Id";
+    private const string LlmProfileIdHeader = "X-OpenAgent-Llm-Profile-Id";
+
     internal static string GetRouteIdentity(HttpRequest request)
     {
         string query = string.Join(
@@ -208,9 +213,9 @@ internal static class RouterCacheKeyFactory
         string material = string.Join(
             '\n',
             snapshot.Digest,
-            request.Headers["X-Agent-Id"].ToString(),
-            request.Headers["X-Session-Id"].ToString(),
-            request.Headers["X-OpenAgent-Llm-Profile-Id"].ToString());
+            request.Headers[AgentIdHeader].ToString(),
+            request.Headers[SessionIdHeader].ToString(),
+            request.Headers[LlmProfileIdHeader].ToString());
         return Hash(material);
     }
 
