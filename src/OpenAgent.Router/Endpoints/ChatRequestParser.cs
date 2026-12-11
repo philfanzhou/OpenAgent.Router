@@ -19,6 +19,11 @@ internal static class ChatRequestParser
 {
     private const string UserRole = "user";
     private const string AssistantRole = "assistant";
+    private const string InputProperty = "input";
+    private const string MessagesProperty = "messages";
+    private const string ModelProperty = "model";
+    private const string StreamProperty = "stream";
+    private const string PreviousResponseIdProperty = "previous_response_id";
 
     internal static ChatRequestInfo Parse(ChatProtocol protocol, byte[] body)
     {
@@ -36,12 +41,12 @@ internal static class ChatRequestParser
         }
 
         List<(string Role, string Text)> turns = [];
-        if (protocol == ChatProtocol.Responses && root["input"] is JsonValue { } plain
+        if (protocol == ChatProtocol.Responses && root[InputProperty] is JsonValue { } plain
             && plain.TryGetValue(out string? inputText))
         {
             turns.Add((UserRole, inputText));
         }
-        else if (root[protocol == ChatProtocol.Responses ? "input" : "messages"] is JsonArray items)
+        else if (root[protocol == ChatProtocol.Responses ? InputProperty : MessagesProperty] is JsonArray items)
         {
             foreach (JsonObject item in items.OfType<JsonObject>())
             {
@@ -52,9 +57,9 @@ internal static class ChatRequestParser
         string? firstUser = turns.FirstOrDefault(turn => turn.Role == UserRole && turn.Text.Length > 0).Text;
         return new ChatRequestInfo(
             root,
-            ReadString(root["model"]),
-            root["stream"] is JsonValue stream && stream.TryGetValue(out bool streaming) && streaming,
-            ReadString(root["previous_response_id"]),
+            ReadString(root[ModelProperty]),
+            root[StreamProperty] is JsonValue stream && stream.TryGetValue(out bool streaming) && streaming,
+            ReadString(root[PreviousResponseIdProperty]),
             turns.LastOrDefault(turn => turn.Role == UserRole && turn.Text.Length > 0).Text ?? string.Empty,
             firstUser,
             turns.Any(turn => turn.Role == AssistantRole));
