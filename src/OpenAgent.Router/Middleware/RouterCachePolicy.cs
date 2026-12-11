@@ -4,11 +4,15 @@ namespace OpenAgent.Router.Middleware;
 
 internal static class RouterCachePolicy
 {
+    private const string EventStreamContentType = "text/event-stream";
+    private const string NoStoreDirective = "no-store";
+    private const string NoCacheDirective = "no-cache";
+
     /// <summary>The standard chat protocols ask for a stream with <c>"stream": true</c> in the body.</summary>
     internal static bool IsStreamingRequest(HttpRequest request, RequestBodySnapshot snapshot)
     {
         if (request.Headers.Accept.Any(value =>
-            value?.Contains("text/event-stream", StringComparison.OrdinalIgnoreCase) == true))
+            value?.Contains(EventStreamContentType, StringComparison.OrdinalIgnoreCase) == true))
         {
             return true;
         }
@@ -28,7 +32,7 @@ internal static class RouterCachePolicy
     internal static bool IsStreamingContentType(string? contentType)
     {
         return contentType?.StartsWith(
-            "text/event-stream",
+            EventStreamContentType,
             StringComparison.OrdinalIgnoreCase) == true
             || contentType?.StartsWith(
                 "application/x-ndjson",
@@ -44,8 +48,8 @@ internal static class RouterCachePolicy
         if (snapshot.IsOversized
             || snapshot.Digest.Length == 0
             || request.Headers["X-Conversation-Id"].Count > 0
-            || HasDirective(request.Headers.CacheControl, "no-store")
-            || HasDirective(request.Headers.CacheControl, "no-cache"))
+            || HasDirective(request.Headers.CacheControl, NoStoreDirective)
+            || HasDirective(request.Headers.CacheControl, NoCacheDirective))
         {
             return false;
         }
@@ -96,8 +100,8 @@ internal static class RouterCachePolicy
             || response.Headers.SetCookie.Count > 0
             || !HasDirective(response.Headers.CacheControl, "public")
             || HasDirective(response.Headers.CacheControl, "private")
-            || HasDirective(response.Headers.CacheControl, "no-store")
-            || HasDirective(response.Headers.CacheControl, "no-cache"))
+            || HasDirective(response.Headers.CacheControl, NoStoreDirective)
+            || HasDirective(response.Headers.CacheControl, NoCacheDirective))
         {
             return false;
         }
