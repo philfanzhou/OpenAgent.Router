@@ -39,7 +39,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddScoped<IAgentUserContext>(sp =>
 {
     var httpContext = sp.GetRequiredService<IHttpContextAccessor>().HttpContext;
-    if (httpContext?.Items.TryGetValue("AgentUserContext", out var ctx) == true && ctx is IAgentUserContext userContext)
+    if (httpContext?.Items.TryGetValue(JwtUserContextMiddleware.UserContextItemKey, out var ctx) == true && ctx is IAgentUserContext userContext)
     {
         return userContext;
     }
