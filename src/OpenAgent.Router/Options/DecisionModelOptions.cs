@@ -4,6 +4,11 @@ internal sealed class DecisionModelOptions
 {
     internal const string SectionName = "RouterSettings:DecisionModel";
 
+    private const int MaxPromptCharactersLimit = 1000000;
+    private const int MaxCandidatesLimit = 1000;
+    private const int MaxDescriptionCharactersLimit = 16000;
+    private const int MaxResponseBytesLimit = 1048576;
+
     // The full jev decisions URL, e.g. http://192.168.2.159:7860/v1/decide.
     public string Endpoint { get; set; } = string.Empty;
     public string ApiKey { get; set; } = string.Empty;
@@ -21,7 +26,9 @@ internal sealed class DecisionModelOptions
         && endpoint.Scheme is "http" or "https"
         && string.IsNullOrEmpty(endpoint.UserInfo)
         && (string.IsNullOrEmpty(options.ApiKeyFile) || File.Exists(options.ApiKeyFile))
-        && options.MaxPromptCharacters is > 0 and <= 1000000 && options.MaxInputCharacters > 0 && options.MaxCandidates is > 0 and <= 1000
-        && options.MaxDescriptionCharacters is > 0 and <= 16000
-        && options.MaxResponseBytes is > 0 and <= 1048576;
+        && options.MaxPromptCharacters is > 0 and <= MaxPromptCharactersLimit
+        && options.MaxInputCharacters > 0
+        && options.MaxCandidates is > 0 and <= MaxCandidatesLimit
+        && options.MaxDescriptionCharacters is > 0 and <= MaxDescriptionCharactersLimit
+        && options.MaxResponseBytes is > 0 and <= MaxResponseBytesLimit;
 }
