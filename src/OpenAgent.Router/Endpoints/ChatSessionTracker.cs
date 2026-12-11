@@ -25,15 +25,15 @@ internal sealed class ChatSessionTracker(IConversationProviderResolver conversat
         }
         if (info.PreviousResponseId != null)
         {
-            ConversationProviderAffinity? chat = await conversations.TryResolveAsync(
-                context, ChatKeyPrefix + info.PreviousResponseId, cancellationToken).ConfigureAwait(false);
-            return chat?.SessionId ?? throw new AgentRoutingException(StatusCodes.Status404NotFound,
+            string? sessionId = await ResolveSessionAsync(context, ChatKey(info.PreviousResponseId), cancellationToken)
+                .ConfigureAwait(false);
+            return sessionId ?? throw new AgentRoutingException(StatusCodes.Status404NotFound,
                 RouterErrorCodes.ConversationNotFound, "The previous response was not found");
         }
         if (info.HasAssistantTurn && info.FirstUserText != null)
         {
-            return (await conversations.TryResolveAsync(context, Fingerprint(context, info), cancellationToken)
-                .ConfigureAwait(false))?.SessionId;
+            return await ResolveSessionAsync(context, Fingerprint(context, info), cancellationToken)
+                .ConfigureAwait(false);
         }
         return null;
     }
@@ -45,7 +45,7 @@ internal sealed class ChatSessionTracker(IConversationProviderResolver conversat
     {
         if (protocol == ChatProtocol.Responses)
         {
-            await conversations.BindAsync(context, ChatKeyPrefix + chatId, selection.ProviderId,
+            await conversations.BindAsync(context, ChatKey(chatId), selection.ProviderId,
                 selection.AgentId!, cancellationToken, selection.ConversationId).ConfigureAwait(false);
         }
         else if (!info.HasAssistantTurn && info.FirstUserText != null)
@@ -53,6 +53,16 @@ internal sealed class ChatSessionTracker(IConversationProviderResolver conversat
             await conversations.OverwriteAsync(context, Fingerprint(context, info), selection.ProviderId,
                 selection.AgentId!, selection.ConversationId!, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private static string ChatKey(string chatId) => ChatKeyPrefix + chatId;
+
+    private async Task<string?> ResolveSessionAsync(
+        AgentProviderRequestContext context, string key, CancellationToken cancellationToken)
+    {
+        ConversationProviderAffinity? affinity = await conversations.TryResolveAsync(context, key, cancellationToken)
+            .ConfigureAwait(false);
+        return affinity?.SessionId;
     }
 
     private static string Fingerprint(AgentProviderRequestContext context, ChatRequestInfo info) =>
