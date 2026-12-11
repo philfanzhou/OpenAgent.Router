@@ -25,38 +25,21 @@ internal sealed class AgentCatalogService(
         {
             if (providerId != null && !string.Equals(providerId, provider.Id, StringComparison.OrdinalIgnoreCase)) continue;
             if (requestContext.Protocol is { } protocol && !provider.Supports(protocol)) continue;
-            AgentProviderCatalog catalog;
-            try
-            {
-                catalog = await provider.GetAgentsAsync(
-                    requestContext,
-                    cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception exception) when (
-                exception is HttpRequestException or JsonException)
-            {
-                // A failed provider must not hide agents published by healthy providers.
-                continue;
-            }
-
-            if (!catalog.IsAvailable)
+            AgentProviderCatalog? catalog = await GetCatalogAsync(
+                provider,
+                requestContext,
+                cancellationToken).ConfigureAwait(false);
+            if (catalog == null)
             {
                 continue;
             }
 
             hasAvailableProvider = true;
 
-            IReadOnlyList<AgentSummary> authorized = catalog.Agents
-                .Where(agent => !string.IsNullOrWhiteSpace(agent.AgentId)
-                    && agent.AgentId.Length <= 256 && !agent.AgentId.Any(char.IsControl))
-                .ToArray();
-            foreach (IAgentAccessControl accessControl in _accessControls)
-            {
-                authorized = await accessControl.GetAuthorizedAgentsAsync(
-                    requestContext.UserContext,
-                    authorized,
-                    cancellationToken).ConfigureAwait(false);
-            }
+            IReadOnlyList<AgentSummary> authorized = await FilterAuthorizedAgentsAsync(
+                catalog,
+                requestContext,
+                cancellationToken).ConfigureAwait(false);
 
             entries.AddRange(authorized.Select(agent => new AgentCatalogEntry(
                 agent,
@@ -83,6 +66,48 @@ internal sealed class AgentCatalogService(
         return entries
             .OrderBy(entry => entry.Agent.AgentId, StringComparer.OrdinalIgnoreCase)
             .ToArray();
+    }
+
+    private static async Task<AgentProviderCatalog?> GetCatalogAsync(
+        IAgentProvider provider,
+        AgentProviderRequestContext requestContext,
+        CancellationToken cancellationToken)
+    {
+        AgentProviderCatalog catalog;
+        try
+        {
+            catalog = await provider.GetAgentsAsync(
+                requestContext,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (
+            exception is HttpRequestException or JsonException)
+        {
+            // A failed provider must not hide agents published by healthy providers.
+            return null;
+        }
+
+        return catalog.IsAvailable ? catalog : null;
+    }
+
+    private async Task<IReadOnlyList<AgentSummary>> FilterAuthorizedAgentsAsync(
+        AgentProviderCatalog catalog,
+        AgentProviderRequestContext requestContext,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<AgentSummary> authorized = catalog.Agents
+            .Where(agent => !string.IsNullOrWhiteSpace(agent.AgentId)
+                && agent.AgentId.Length <= 256 && !agent.AgentId.Any(char.IsControl))
+            .ToArray();
+        foreach (IAgentAccessControl accessControl in _accessControls)
+        {
+            authorized = await accessControl.GetAuthorizedAgentsAsync(
+                requestContext.UserContext,
+                authorized,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        return authorized;
     }
 
     public async Task<AgentCatalogEntry> ResolveAsync(
