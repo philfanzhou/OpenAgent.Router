@@ -10,6 +10,8 @@ namespace OpenAgent.Router.Routing;
 /// </summary>
 internal sealed class JumpHashConsistentHashRing : IConsistentHashRing
 {
+    private const ulong HashMultiplier = 2862933555777941757UL;
+
     private string[] _nodes = [];
 
     public string? GetNode(string key)
@@ -48,7 +50,7 @@ internal sealed class JumpHashConsistentHashRing : IConsistentHashRing
         while (next < bucketCount)
         {
             bucket = next;
-            key = key * 2862933555777941757UL + 1;
+            key = key * HashMultiplier + 1;
             next = (int)((bucket + 1) * (double)(1L << 31) / ((key >> 33) + 1));
         }
 
