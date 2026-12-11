@@ -90,7 +90,7 @@ internal sealed class IdempotencyMiddleware(
                 exception,
                 RouterRequestMetadata.GetAction(context),
                 clientKey,
-                Activity.Current?.Id ?? context.TraceIdentifier);
+                CurrentTraceId(context));
             await WriteProblemAsync(context, StatusCodes.Status503ServiceUnavailable,
                 "Idempotency storage is unavailable.").ConfigureAwait(false);
             return;
@@ -119,7 +119,7 @@ internal sealed class IdempotencyMiddleware(
                 clientKey,
                 userContext.UserId,
                 tenantId,
-                Activity.Current?.Id ?? context.TraceIdentifier);
+                CurrentTraceId(context));
             RouterMeter.RecordCacheHit("idempotency");
             await ReplayAsync(context, acquisition.Response).ConfigureAwait(false);
             return;
@@ -214,12 +214,15 @@ internal sealed class IdempotencyMiddleware(
                     exception,
                     RouterRequestMetadata.GetAction(context),
                     clientKey,
-                    Activity.Current?.Id ?? context.TraceIdentifier);
+                    CurrentTraceId(context));
             }
 
             await ReleaseSafelyAsync(store, storageKey, requestDigest, ownerToken).ConfigureAwait(false);
         }
     }
+
+    private static string CurrentTraceId(HttpContext context) =>
+        Activity.Current?.Id ?? context.TraceIdentifier;
 
     private static async Task ReplayAsync(HttpContext context, CachedResponse response)
     {

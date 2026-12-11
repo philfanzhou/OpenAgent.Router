@@ -31,7 +31,7 @@ internal sealed class IdempotencyStore(IConnectionMultiplexer? redis = null) : I
     {
         cancellationToken.ThrowIfCancellationRequested();
         StoreEntry pending = StoreEntry.Pending(requestDigest, ownerToken);
-        string pendingValue = JsonSerializer.Serialize(pending, JsonOptions);
+        string pendingValue = SerializePending(pending);
         if (redis != null)
         {
             return await AcquireRedisAsync(
@@ -54,9 +54,7 @@ internal sealed class IdempotencyStore(IConnectionMultiplexer? redis = null) : I
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        string pendingValue = JsonSerializer.Serialize(
-            StoreEntry.Pending(requestDigest, ownerToken),
-            JsonOptions);
+        string pendingValue = SerializePending(StoreEntry.Pending(requestDigest, ownerToken));
         StoreEntry complete = StoreEntry.Completed(requestDigest, response);
         string completeValue = JsonSerializer.Serialize(complete, JsonOptions);
         if (redis != null)
@@ -91,9 +89,7 @@ internal sealed class IdempotencyStore(IConnectionMultiplexer? redis = null) : I
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        string pendingValue = JsonSerializer.Serialize(
-            StoreEntry.Pending(requestDigest, ownerToken),
-            JsonOptions);
+        string pendingValue = SerializePending(StoreEntry.Pending(requestDigest, ownerToken));
         if (redis != null)
         {
             await redis.GetDatabase().ScriptEvaluateAsync(
@@ -109,6 +105,9 @@ internal sealed class IdempotencyStore(IConnectionMultiplexer? redis = null) : I
             _memory.TryRemove(new KeyValuePair<string, MemoryEntry>(key, existing));
         }
     }
+
+    private static string SerializePending(StoreEntry pending) =>
+        JsonSerializer.Serialize(pending, JsonOptions);
 
     private static IdempotencyAcquireResult ToAcquireResult(
         string requestDigest,
