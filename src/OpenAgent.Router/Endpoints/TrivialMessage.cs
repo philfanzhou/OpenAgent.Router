@@ -30,11 +30,12 @@ internal static class TrivialMessage
             return false;
         }
 
-        string[] tokens = message.Split(
-            message.Where(character => !char.IsLetterOrDigit(character)).Distinct().ToArray(),
-            StringSplitOptions.RemoveEmptyEntries);
+        string[] tokens = message.Split(GetSeparators(message), StringSplitOptions.RemoveEmptyEntries);
         return tokens.Length is > 0 and <= MaxTokens && tokens.All(IsAcknowledgement);
     }
+
+    private static char[] GetSeparators(string message) =>
+        message.Where(character => !char.IsLetterOrDigit(character)).Distinct().ToArray();
 
     private static bool IsAcknowledgement(string token)
     {
@@ -44,6 +45,11 @@ internal static class TrivialMessage
         }
 
         // Chinese has no word separators: a token is an acknowledgement when it is made of known phrases only.
+        return IsPhraseOnly(token);
+    }
+
+    private static bool IsPhraseOnly(string token)
+    {
         string rest = token;
         foreach (string phrase in Phrases)
         {

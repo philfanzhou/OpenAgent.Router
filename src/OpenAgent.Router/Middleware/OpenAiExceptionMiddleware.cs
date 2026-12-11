@@ -28,23 +28,33 @@ internal sealed class OpenAiExceptionMiddleware(
         catch (Exception exception) when (exception is not OperationCanceledException
             && !context.Response.HasStarted && !context.RequestAborted.IsCancellationRequested)
         {
-            string traceId = AgentProblemDetails.ResolveTraceId(context);
-            var (status, problem) = mapper.Map(exception, traceId, context.Request.Path);
-            if (exception is AgentException)
-            {
-                logger.LogDebug("Agent exception on {Path}: status {Status}, trace {TraceId}", context.Request.Path, status, traceId);
-            }
-            else
-            {
-                logger.LogError(exception, "Unhandled exception on {Path}: status {Status}, trace {TraceId}",
-                    context.Request.Path, status, traceId);
-            }
-            // The mapper puts an unexpected exception's text into detail; do not hand that to API clients.
-            if (status == StatusCodes.Status500InternalServerError)
-            {
-                problem.Detail = "An unexpected error occurred.";
-            }
-            await RouterProblem.WriteAsync(context, problem).ConfigureAwait(false);
+            await HandleExceptionAsync(context, exception).ConfigureAwait(false);
+        }
+    }
+
+    private async Task HandleExceptionAsync(HttpContext context, Exception exception)
+    {
+        string traceId = AgentProblemDetails.ResolveTraceId(context);
+        var (status, problem) = mapper.Map(exception, traceId, context.Request.Path);
+        LogException(context, exception, status, traceId);
+        // The mapper puts an unexpected exception's text into detail; do not hand that to API clients.
+        if (status == StatusCodes.Status500InternalServerError)
+        {
+            problem.Detail = "An unexpected error occurred.";
+        }
+        await RouterProblem.WriteAsync(context, problem).ConfigureAwait(false);
+    }
+
+    private void LogException(HttpContext context, Exception exception, int status, string traceId)
+    {
+        if (exception is AgentException)
+        {
+            logger.LogDebug("Agent exception on {Path}: status {Status}, trace {TraceId}", context.Request.Path, status, traceId);
+        }
+        else
+        {
+            logger.LogError(exception, "Unhandled exception on {Path}: status {Status}, trace {TraceId}",
+                context.Request.Path, status, traceId);
         }
     }
 }
