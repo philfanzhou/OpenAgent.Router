@@ -17,6 +17,9 @@ internal sealed record ChatRequestInfo(
 /// <summary>Reads the routing-relevant fields of the three standard chat request bodies.</summary>
 internal static class ChatRequestParser
 {
+    private const string UserRole = "user";
+    private const string AssistantRole = "assistant";
+
     internal static ChatRequestInfo Parse(ChatProtocol protocol, byte[] body)
     {
         JsonObject root;
@@ -36,7 +39,7 @@ internal static class ChatRequestParser
         if (protocol == ChatProtocol.Responses && root["input"] is JsonValue { } plain
             && plain.TryGetValue(out string? inputText))
         {
-            turns.Add(("user", inputText));
+            turns.Add((UserRole, inputText));
         }
         else if (root[protocol == ChatProtocol.Responses ? "input" : "messages"] is JsonArray items)
         {
@@ -46,15 +49,15 @@ internal static class ChatRequestParser
             }
         }
 
-        string? firstUser = turns.FirstOrDefault(turn => turn.Role == "user" && turn.Text.Length > 0).Text;
+        string? firstUser = turns.FirstOrDefault(turn => turn.Role == UserRole && turn.Text.Length > 0).Text;
         return new ChatRequestInfo(
             root,
             ReadString(root["model"]),
             root["stream"] is JsonValue stream && stream.TryGetValue(out bool streaming) && streaming,
             ReadString(root["previous_response_id"]),
-            turns.LastOrDefault(turn => turn.Role == "user" && turn.Text.Length > 0).Text ?? string.Empty,
+            turns.LastOrDefault(turn => turn.Role == UserRole && turn.Text.Length > 0).Text ?? string.Empty,
             firstUser,
-            turns.Any(turn => turn.Role == "assistant"));
+            turns.Any(turn => turn.Role == AssistantRole));
     }
 
     private static string? ReadString(JsonNode? node) =>
