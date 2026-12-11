@@ -107,31 +107,28 @@ internal sealed class AgentSelectionService(
         return new AgentSelection(selected.Agent.AgentId, selected.ProviderId, newConversationId);
     }
 
-    private async Task<AgentCatalogEntry> ResolveAuthorizedAsync(AgentProviderRequestContext context,
-        string agentId, CancellationToken cancellationToken, string? providerId = null)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(options.Value.CatalogTimeoutMs);
-        try
-        {
-            return await catalog.ResolveAsync(context, agentId, timeout.Token, providerId)
-                .WaitAsync(timeout.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new AgentRoutingException(StatusCodes.Status503ServiceUnavailable,
-                RouterErrorCodes.AgentProviderUnavailable, "Agent catalog timed out");
-        }
-    }
+    private Task<AgentCatalogEntry> ResolveAuthorizedAsync(AgentProviderRequestContext context,
+        string agentId, CancellationToken cancellationToken, string? providerId = null) =>
+        WithCatalogTimeoutAsync(
+            timeout => catalog.ResolveAsync(context, agentId, timeout, providerId),
+            cancellationToken);
 
-    private async Task<IReadOnlyList<AgentCatalogEntry>> GetCatalogAsync(AgentProviderRequestContext context,
+    private Task<IReadOnlyList<AgentCatalogEntry>> GetCatalogAsync(AgentProviderRequestContext context,
+        CancellationToken cancellationToken) =>
+        WithCatalogTimeoutAsync(
+            timeout => catalog.GetAuthorizedAsync(context, timeout),
+            cancellationToken);
+
+    /// <summary>Runs a catalog call under the configured timeout and maps a timeout to a 503.</summary>
+    private async Task<T> WithCatalogTimeoutAsync<T>(
+        Func<CancellationToken, Task<T>> operation,
         CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(options.Value.CatalogTimeoutMs);
         try
         {
-            return await catalog.GetAuthorizedAsync(context, timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
+            return await operation(timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
