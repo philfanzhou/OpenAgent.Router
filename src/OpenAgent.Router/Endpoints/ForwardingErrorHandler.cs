@@ -35,12 +35,19 @@ internal static class ForwardingErrorHandler
         }
 
         bool timedOut = error == ForwarderError.RequestTimedOut;
+        string problemType = timedOut ? "gateway-timeout" : "service-unavailable";
+        string problemTitle = timedOut ? "GatewayTimeout" : "ServiceUnavailable";
+        int problemStatus = timedOut
+            ? StatusCodes.Status504GatewayTimeout
+            : StatusCodes.Status503ServiceUnavailable;
+        string problemDetail = timedOut
+            ? "The request to the agent timed out. Please try again later."
+            : "The agent is temporarily unavailable.";
         return RouterProblem.Result(AgentProblemDetails.Create(
-            $"{AgentProblemDetails.TypePrefix}/{(timedOut ? "gateway-timeout" : "service-unavailable")}",
-            timedOut ? "GatewayTimeout" : "ServiceUnavailable",
-            timedOut ? StatusCodes.Status504GatewayTimeout : StatusCodes.Status503ServiceUnavailable,
-            timedOut ? "The request to the agent timed out. Please try again later."
-                : "The agent is temporarily unavailable.",
+            $"{AgentProblemDetails.TypePrefix}/{problemType}",
+            problemTitle,
+            problemStatus,
+            problemDetail,
             context.Request.Path,
             traceId,
             ("errorCode", (int)AgentErrorCode.DependencyUnavailable)));

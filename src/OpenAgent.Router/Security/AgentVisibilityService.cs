@@ -65,10 +65,7 @@ internal sealed class AgentVisibilityService : IAgentVisibilityService
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 RouterLog.ReadAclEntryFailed(_logger, ex, agentId);
-                throw new AgentRoutingException(
-                    StatusCodes.Status503ServiceUnavailable,
-                    RouterErrorCodes.AgentProviderUnavailable,
-                    "Agent authorization is unavailable");
+                throw AuthorizationUnavailable();
             }
         }
 
@@ -81,13 +78,17 @@ internal sealed class AgentVisibilityService : IAgentVisibilityService
             }
             catch (JsonException)
             {
-                throw new AgentRoutingException(StatusCodes.Status503ServiceUnavailable,
-                    RouterErrorCodes.AgentProviderUnavailable, "Agent authorization is unavailable");
+                throw AuthorizationUnavailable();
             }
         }
 
         return null;
     }
+
+    private static AgentRoutingException AuthorizationUnavailable() => new(
+        StatusCodes.Status503ServiceUnavailable,
+        RouterErrorCodes.AgentProviderUnavailable,
+        "Agent authorization is unavailable");
 
     private static bool IsAllowedForUser(
         AgentAclEntry acl,
