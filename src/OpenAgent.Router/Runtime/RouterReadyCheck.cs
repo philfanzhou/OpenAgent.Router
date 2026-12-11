@@ -47,29 +47,8 @@ internal sealed class RouterReadyCheck : IHealthCheck
             return HealthCheckResult.Unhealthy("Router conversation storage is unavailable", data: checks);
         if (_providers != null)
         {
-            bool anyReady = false;
-            foreach (IAgentProvider provider in _providers.Providers)
-            {
-                for (int attempt = 0; attempt < 2; attempt++)
-                {
-                    var target = await provider.ResolveForwardingAsync(ChatProtocol.ChatCompletions, null, null, cancellationToken)
-                        .ConfigureAwait(false);
-                    if (target == null) break;
-                    if (await _probe.IsReadyAsync(target.DestinationPrefix, cancellationToken).ConfigureAwait(false))
-                    {
-                        _healthTracker.ReportSuccess(target.DestinationPrefix);
-                        anyReady = true;
-                        checks[provider.Id] = "Ready";
-                        break;
-                    }
-                    _healthTracker.ReportFailure(target.DestinationPrefix);
-                    checks[provider.Id] = "Unavailable";
-                }
-            }
-            return !anyReady ? HealthCheckResult.Unhealthy("Router has no serviceable downstream", data: checks)
-                : redisDegraded || checks.Values.Contains("Unavailable") || _decisionModel?.IsDegraded == true
-                    ? HealthCheckResult.Degraded("Router is serving through a degraded dependency path", data: checks)
-                    : HealthCheckResult.Healthy("Router is ready", data: checks);
+            return await CheckProvidersAsync(checks, redisDegraded, cancellationToken)
+                .ConfigureAwait(false);
         }
         string? endpoint = _routeTable.GetTargetEndpoint("chat");
         if (string.IsNullOrWhiteSpace(endpoint))
@@ -103,6 +82,36 @@ internal sealed class RouterReadyCheck : IHealthCheck
 
         checks["engine"] = $"Engine is unreachable: {endpoint}";
         return HealthCheckResult.Unhealthy("Router downstream is not serviceable", data: checks);
+    }
+
+    private async Task<HealthCheckResult> CheckProvidersAsync(
+        Dictionary<string, object> checks,
+        bool redisDegraded,
+        CancellationToken cancellationToken)
+    {
+        bool anyReady = false;
+        foreach (IAgentProvider provider in _providers!.Providers)
+        {
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                var target = await provider.ResolveForwardingAsync(ChatProtocol.ChatCompletions, null, null, cancellationToken)
+                    .ConfigureAwait(false);
+                if (target == null) break;
+                if (await _probe.IsReadyAsync(target.DestinationPrefix, cancellationToken).ConfigureAwait(false))
+                {
+                    _healthTracker.ReportSuccess(target.DestinationPrefix);
+                    anyReady = true;
+                    checks[provider.Id] = "Ready";
+                    break;
+                }
+                _healthTracker.ReportFailure(target.DestinationPrefix);
+                checks[provider.Id] = "Unavailable";
+            }
+        }
+        return !anyReady ? HealthCheckResult.Unhealthy("Router has no serviceable downstream", data: checks)
+            : redisDegraded || checks.Values.Contains("Unavailable") || _decisionModel?.IsDegraded == true
+                ? HealthCheckResult.Degraded("Router is serving through a degraded dependency path", data: checks)
+                : HealthCheckResult.Healthy("Router is ready", data: checks);
     }
 
     private async Task<bool> CheckRedisAsync(
