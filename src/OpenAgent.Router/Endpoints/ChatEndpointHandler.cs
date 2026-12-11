@@ -64,21 +64,21 @@ internal static class ChatEndpointHandler
         }
         catch (AgentRoutingException exception)
         {
-            return RouterProblem.Result(RouterProblem.From(exception, context));
+            return ProblemResult(exception, context);
         }
         if (selection == null)
         {
-            return RouterProblem.Result(RouterProblem.From(new AgentRoutingException(
+            return ProblemResult(new AgentRoutingException(
                 StatusCodes.Status503ServiceUnavailable,
                 RouterErrorCodes.NoAgentAvailable,
-                "No Agent could be selected"), context));
+                "No Agent could be selected"), context);
         }
         if (!providers.TryGet(selection.ProviderId, out IAgentProvider? provider) || provider == null)
         {
-            return RouterProblem.Result(RouterProblem.From(new AgentRoutingException(
+            return ProblemResult(new AgentRoutingException(
                 StatusCodes.Status503ServiceUnavailable,
                 RouterErrorCodes.AgentProviderUnavailable,
-                "Agent Provider is unavailable"), context));
+                "Agent Provider is unavailable"), context);
         }
 
         string sessionIdOut = selection.ConversationId!;
@@ -105,6 +105,9 @@ internal static class ChatEndpointHandler
         finally { context.Request.Body = original; }
         return Results.Empty;
     }
+
+    private static IResult ProblemResult(AgentRoutingException exception, HttpContext context) =>
+        RouterProblem.Result(RouterProblem.From(exception, context));
 
     private static void SetResponseHeaders(HttpContext context, string sessionId, string chatId, string agentId)
     {
