@@ -8,6 +8,21 @@ namespace OpenAgent.Router.Security;
 
 public class JwtUserContextMiddleware
 {
+    internal const string UserContextItemKey = "AgentUserContext";
+
+    private const string SubjectClaimType = "sub";
+    private const string PreferredUsernameClaimType = "preferred_username";
+    private const string UsernameClaimType = "username";
+    private const string EmailClaimType = "email";
+    private const string RolesClaimType = "roles";
+    private const string GroupsClaimType = "groups";
+    private const string GroupClaimType = "group";
+    private const string AudienceClaimType = "aud";
+
+    private const string TenantRequiredPathPrefix = "/v1";
+    private const string AgentApiPathPrefix = "/api/v1/agent";
+    private const string AdminApiPathPrefix = "/api/v1/admin";
+
     private readonly RequestDelegate _next;
     private readonly ILogger<JwtUserContextMiddleware> _logger;
     public JwtUserContextMiddleware(
@@ -26,12 +41,12 @@ public class JwtUserContextMiddleware
         if (context.User?.Identity?.IsAuthenticated == true)
         {
             var userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                ?? context.User.FindFirst("sub")?.Value
+                ?? context.User.FindFirst(SubjectClaimType)?.Value
                 ?? "unknown";
-            string? username = context.User.FindFirst("preferred_username")?.Value
-                ?? context.User.FindFirst("username")?.Value
+            string? username = context.User.FindFirst(PreferredUsernameClaimType)?.Value
+                ?? context.User.FindFirst(UsernameClaimType)?.Value
                 ?? context.User.Identity?.Name;
-            string? email = context.User.FindFirst("email")?.Value
+            string? email = context.User.FindFirst(EmailClaimType)?.Value
                 ?? context.User.FindFirst(ClaimTypes.Email)?.Value;
 
             string? tenantId = TenantIdentityResolver.ResolveClaimsOnly(context.User);
@@ -46,12 +61,12 @@ public class JwtUserContextMiddleware
             }
 
             var roles = context.User.Claims
-                .Where(c => c.Type == ClaimTypes.Role || c.Type == "roles")
+                .Where(c => c.Type == ClaimTypes.Role || c.Type == RolesClaimType)
                 .Select(c => c.Value)
                 .ToList();
 
             var groups = context.User.Claims
-                .Where(c => c.Type == "groups" || c.Type == "group")
+                .Where(c => c.Type == GroupsClaimType || c.Type == GroupClaimType)
                 .Select(c => c.Value)
                 .ToList();
 
@@ -60,7 +75,7 @@ public class JwtUserContextMiddleware
                 .ToDictionary(g => g.Key, g => string.Join(",", g.Select(c => c.Value)));
 
             var audience = context.User.Claims
-                .Where(c => c.Type == "aud")
+                .Where(c => c.Type == AudienceClaimType)
                 .Select(c => c.Value)
                 .ToList();
 
@@ -93,13 +108,13 @@ public class JwtUserContextMiddleware
             };
         }
 
-        context.Items["AgentUserContext"] = userContext;
+        context.Items[UserContextItemKey] = userContext;
 
         await _next(context);
     }
 
     private static bool RequiresTenant(PathString path) =>
-        path.StartsWithSegments("/v1")
-        || path.StartsWithSegments("/api/v1/agent")
-        || path.StartsWithSegments("/api/v1/admin");
+        path.StartsWithSegments(TenantRequiredPathPrefix)
+        || path.StartsWithSegments(AgentApiPathPrefix)
+        || path.StartsWithSegments(AdminApiPathPrefix);
 }
