@@ -8,6 +8,7 @@ internal sealed class AgentCatalogService(
     IAgentProviderRegistry providers,
     IEnumerable<IAgentAccessControl> accessControls) : IAgentCatalogService
 {
+    private const int MaxAgentIdLength = 256;
     private readonly IReadOnlyList<IAgentAccessControl> _accessControls = accessControls.ToArray();
 
     public Task<IReadOnlyList<AgentCatalogEntry>> GetAuthorizedAsync(
@@ -97,7 +98,7 @@ internal sealed class AgentCatalogService(
     {
         IReadOnlyList<AgentSummary> authorized = catalog.Agents
             .Where(agent => !string.IsNullOrWhiteSpace(agent.AgentId)
-                && agent.AgentId.Length <= 256 && !agent.AgentId.Any(char.IsControl))
+                && agent.AgentId.Length <= MaxAgentIdLength && !agent.AgentId.Any(char.IsControl))
             .ToArray();
         foreach (IAgentAccessControl accessControl in _accessControls)
         {
