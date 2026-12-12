@@ -19,6 +19,7 @@ internal sealed class IdempotencyStore(IConnectionMultiplexer? redis = null) : I
         end
         return 0
         """;
+    private const int MaxAcquireAttempts = 2;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly ConcurrentDictionary<string, MemoryEntry> _memory = new(StringComparer.Ordinal);
 
@@ -137,7 +138,7 @@ internal sealed class IdempotencyStore(IConnectionMultiplexer? redis = null) : I
         CancellationToken cancellationToken)
     {
         IDatabase database = redis!.GetDatabase();
-        for (int attempt = 0; attempt < 2; attempt++)
+        for (int attempt = 0; attempt < MaxAcquireAttempts; attempt++)
         {
             bool acquired = await database.StringSetAsync(
                 key,
