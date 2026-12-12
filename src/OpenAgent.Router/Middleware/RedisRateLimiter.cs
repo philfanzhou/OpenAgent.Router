@@ -37,6 +37,12 @@ public class RedisRateLimiter : IRateLimiter
         return { allowed, retry_after_ms }
         """;
 
+    private const long AllowedFlag = 1;
+    private const long MinimumRetryAfterMilliseconds = 0;
+    private const int FailClosedRetryAfterSeconds = 1;
+    private const double OneToken = 1d;
+    private const double MinimumElapsedSeconds = 0d;
+
     private readonly ConcurrentDictionary<string, LocalBucket> _localBuckets = new(StringComparer.Ordinal);
     private readonly IConnectionMultiplexer? _redis;
     private readonly ILogger<RedisRateLimiter> _logger;
@@ -86,8 +92,8 @@ public class RedisRateLimiter : IRateLimiter
                 [_settings.RequestsPerSecond, _settings.BurstCapacity, nowMilliseconds])
                 .WaitAsync(cancellationToken).ConfigureAwait(false);
             RedisResult[] values = (RedisResult[])result!;
-            bool isAllowed = (long)values[0] == 1;
-            TimeSpan retryAfter = TimeSpan.FromMilliseconds(Math.Max((long)values[1], 0));
+            bool isAllowed = (long)values[0] == AllowedFlag;
+            TimeSpan retryAfter = TimeSpan.FromMilliseconds(Math.Max((long)values[1], MinimumRetryAfterMilliseconds));
             RateLimitDecision decision = new(isAllowed, retryAfter, false, "redis");
             RouterMeter.RecordRateLimitDecision(decision);
             return decision;
@@ -120,7 +126,7 @@ public class RedisRateLimiter : IRateLimiter
         RateLimitDecision decision = _settings.FailureMode switch
         {
             RateLimitFailureMode.FailOpen => new(true, TimeSpan.Zero, true, "fail_open"),
-            RateLimitFailureMode.FailClosed => new(false, TimeSpan.FromSeconds(1), true, "fail_closed"),
+            RateLimitFailureMode.FailClosed => new(false, TimeSpan.FromSeconds(FailClosedRetryAfterSeconds), true, "fail_closed"),
             _ => AcquireLocal(clientId)
         };
         RouterMeter.RecordRateLimitDecision(decision);
@@ -135,18 +141,18 @@ public class RedisRateLimiter : IRateLimiter
         lock (bucket)
         {
             DateTimeOffset now = _timeProvider.GetUtcNow();
-            double elapsedSeconds = Math.Max((now - bucket.LastRefreshed).TotalSeconds, 0);
+            double elapsedSeconds = Math.Max((now - bucket.LastRefreshed).TotalSeconds, MinimumElapsedSeconds);
             bucket.Tokens = Math.Min(
                 _settings.BurstCapacity,
                 bucket.Tokens + (elapsedSeconds * _settings.RequestsPerSecond));
             bucket.LastRefreshed = now;
-            if (bucket.Tokens >= 1)
+            if (bucket.Tokens >= OneToken)
             {
                 bucket.Tokens--;
                 return new(true, TimeSpan.Zero, true, "local");
             }
 
-            double retrySeconds = (1 - bucket.Tokens) / _settings.RequestsPerSecond;
+            double retrySeconds = (OneToken - bucket.Tokens) / _settings.RequestsPerSecond;
             return new(false, TimeSpan.FromSeconds(retrySeconds), true, "local");
         }
     }
