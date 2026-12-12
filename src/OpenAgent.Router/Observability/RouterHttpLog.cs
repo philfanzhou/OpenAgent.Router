@@ -3,6 +3,13 @@ using Microsoft.AspNetCore.Http;
 
 namespace OpenAgent.Router.Observability;
 
+/// <summary>
+/// Formats HTTP request and response headers and bodies for diagnostic logging.
+/// </summary>
+/// <remarks>
+/// Sensitive header values are redacted, carriage returns and line feeds are escaped,
+/// and oversized header values and bodies are truncated before they reach a log sink.
+/// </remarks>
 internal static class RouterHttpLog
 {
     private const int MaxHeaderValueLength = 512;
