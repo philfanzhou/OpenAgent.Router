@@ -4,6 +4,13 @@ namespace OpenAgent.Router.Routing;
 
 internal sealed class EndpointHealthTracker : IEndpointHealthTracker
 {
+    private const string FailureThresholdConfigPath = "RouterSettings:ServiceDiscovery:FailureThreshold";
+    private const string FailureQuarantineConfigPath = "RouterSettings:ServiceDiscovery:FailureQuarantineSeconds";
+    private const int DefaultFailureThreshold = 1;
+    private const int MinFailureThreshold = 1;
+    private const int DefaultFailureQuarantineSeconds = 30;
+    private const int MinFailureQuarantineSeconds = 1;
+
     private readonly ConcurrentDictionary<string, FailureState> _failures = new(StringComparer.OrdinalIgnoreCase);
     private readonly int _failureThreshold;
     private readonly TimeSpan _quarantineDuration;
@@ -11,9 +18,12 @@ internal sealed class EndpointHealthTracker : IEndpointHealthTracker
 
     public EndpointHealthTracker(IConfiguration configuration)
         : this(
-            Math.Max(configuration.GetValue("RouterSettings:ServiceDiscovery:FailureThreshold", 1), 1),
+            Math.Max(
+                configuration.GetValue(FailureThresholdConfigPath, DefaultFailureThreshold),
+                MinFailureThreshold),
             TimeSpan.FromSeconds(Math.Max(
-                configuration.GetValue("RouterSettings:ServiceDiscovery:FailureQuarantineSeconds", 30), 1)),
+                configuration.GetValue(FailureQuarantineConfigPath, DefaultFailureQuarantineSeconds),
+                MinFailureQuarantineSeconds)),
             TimeProvider.System)
     {
     }
