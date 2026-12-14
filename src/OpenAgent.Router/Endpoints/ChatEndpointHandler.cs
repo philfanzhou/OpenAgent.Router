@@ -13,6 +13,7 @@ namespace OpenAgent.Router.Endpoints;
 internal static class ChatEndpointHandler
 {
     internal const string ChatHeader = "X-Chat-Id";
+    internal const string SelectedAgentHeader = "X-OpenAgent-Selected-Agent-Id";
     private const string AutoModel = "auto";
     private const int MaxBodyBytes = 32 * 1024 * 1024;
 
@@ -113,7 +114,7 @@ internal static class ChatEndpointHandler
     {
         context.Response.Headers[ChatSessionTracker.SessionHeader] = sessionId;
         context.Response.Headers[ChatHeader] = chatId;
-        context.Response.Headers["X-OpenAgent-Selected-Agent-Id"] = agentId;
+        context.Response.Headers[SelectedAgentHeader] = agentId;
     }
 
     private static async Task<byte[]> ReadBodyAsync(HttpRequest request, CancellationToken cancellationToken)

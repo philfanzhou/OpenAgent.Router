@@ -99,7 +99,7 @@ internal sealed class IdempotencyMiddleware(
         if (acquisition.Status == IdempotencyAcquireStatus.Completed
             && acquisition.Response != null)
         {
-            if (acquisition.Response.RoutingHeaders?.TryGetValue("X-Session-Id", out string? id) == true
+            if (acquisition.Response.RoutingHeaders?.TryGetValue(ChatSessionTracker.SessionHeader, out string? id) == true
                 && context.RequestServices?.GetService<IAgentSelectionService>() is { } selectionService)
             {
                 try
@@ -237,7 +237,12 @@ internal sealed class IdempotencyMiddleware(
     }
 
     private static Dictionary<string, string> GetRoutingHeaders(HttpContext context) =>
-        new[] { "X-Session-Id", "X-Chat-Id", "X-OpenAgent-Selected-Agent-Id" }
+        new[]
+        {
+            ChatSessionTracker.SessionHeader,
+            ChatEndpointHandler.ChatHeader,
+            ChatEndpointHandler.SelectedAgentHeader
+        }
             .Where(name => context.Response.Headers.ContainsKey(name))
             .ToDictionary(name => name, name => context.Response.Headers[name].ToString());
 
