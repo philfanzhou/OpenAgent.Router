@@ -35,14 +35,11 @@ internal static class GatewayProxyHandler
         string? targetEndpoint = routeTable.GetTargetEndpoint("chat", tenantId, conversationId);
         if (string.IsNullOrWhiteSpace(targetEndpoint))
         {
-            return TypedResults.Problem(AgentProblemDetails.Create(
-                $"{AgentProblemDetails.TypePrefix}/no-engine-available",
+            return ServiceUnavailableProblem(
+                context,
+                "no-engine-available",
                 "NoEngineAvailable",
-                StatusCodes.Status503ServiceUnavailable,
-                "No Engine is available to serve this request.",
-                context.Request.Path,
-                AgentProblemDetails.ResolveTraceId(context),
-                ("errorCode", (int)AgentErrorCode.DependencyUnavailable)));
+                "No Engine is available to serve this request.");
         }
 
         string targetUrl = $"{targetEndpoint.TrimEnd('/')}{context.Request.Path}{context.Request.QueryString}";
@@ -86,14 +83,25 @@ internal static class GatewayProxyHandler
             tenantId,
             traceId);
         RouterMeter.RecordForwardingFailure("other", error.ToString());
-        return TypedResults.Problem(AgentProblemDetails.Create(
-            $"{AgentProblemDetails.TypePrefix}/forwarding-failed",
+        return ServiceUnavailableProblem(
+            context,
+            "forwarding-failed",
             "ForwardingFailed",
+            $"Forwarding to the Engine failed ({error}).");
+    }
+
+    private static IResult ServiceUnavailableProblem(
+        HttpContext context,
+        string errorType,
+        string title,
+        string detail) =>
+        TypedResults.Problem(AgentProblemDetails.Create(
+            $"{AgentProblemDetails.TypePrefix}/{errorType}",
+            title,
             StatusCodes.Status503ServiceUnavailable,
-            $"Forwarding to the Engine failed ({error}).",
+            detail,
             context.Request.Path,
             AgentProblemDetails.ResolveTraceId(context),
             ("errorCode", (int)AgentErrorCode.DependencyUnavailable)));
-    }
 
 }
