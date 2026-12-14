@@ -16,6 +16,10 @@ internal static class RouterCachePolicy
     private const string VaryUserId = "x-user-id";
     private const string VaryConversationId = "x-conversation-id";
     internal const string ConversationHeader = "X-Conversation-Id";
+    private const string StreamProperty = "stream";
+    private const string FileIdsProperty = "fileIds";
+    private const string ContextProperty = "context";
+    private const string AgentIdProperty = "agentId";
 
     /// <summary>The standard chat protocols ask for a stream with <c>"stream": true</c> in the body.</summary>
     internal static bool IsStreamingRequest(HttpRequest request, RequestBodySnapshot snapshot)
@@ -29,7 +33,7 @@ internal static class RouterCachePolicy
         {
             using JsonDocument document = JsonDocument.Parse(snapshot.CanonicalBody);
             return document.RootElement.ValueKind == JsonValueKind.Object
-                && document.RootElement.TryGetProperty("stream", out JsonElement stream)
+                && document.RootElement.TryGetProperty(StreamProperty, out JsonElement stream)
                 && stream.ValueKind == JsonValueKind.True;
         }
         catch (JsonException)
@@ -70,14 +74,14 @@ internal static class RouterCachePolicy
             return false;
         }
 
-        if (root.TryGetProperty("fileIds", out JsonElement fileIds)
+        if (root.TryGetProperty(FileIdsProperty, out JsonElement fileIds)
             && fileIds.ValueKind == JsonValueKind.Array
             && fileIds.GetArrayLength() > 0)
         {
             return false;
         }
 
-        if (!root.TryGetProperty("context", out JsonElement context)
+        if (!root.TryGetProperty(ContextProperty, out JsonElement context)
             || context.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
         {
             return true;
@@ -90,7 +94,7 @@ internal static class RouterCachePolicy
 
         foreach (JsonProperty property in context.EnumerateObject())
         {
-            if (!property.Name.Equals("agentId", StringComparison.OrdinalIgnoreCase))
+            if (!property.Name.Equals(AgentIdProperty, StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
