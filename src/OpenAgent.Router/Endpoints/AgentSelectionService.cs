@@ -23,8 +23,7 @@ internal sealed class AgentSelectionService(
     {
         if (string.IsNullOrWhiteSpace(userContext.TenantId))
         {
-            throw new AgentRoutingException(StatusCodes.Status400BadRequest,
-                RouterErrorCodes.InvalidTenant, "Tenant ID is required");
+            throw AgentRoutingException.TenantRequired();
         }
         AgentProviderRequestContext requestContext = new(userContext, authenticationToken, protocol);
         if (!string.IsNullOrWhiteSpace(conversationId))
