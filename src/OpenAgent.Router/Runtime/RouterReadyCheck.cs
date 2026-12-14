@@ -12,6 +12,9 @@ internal sealed class RouterReadyCheck : IHealthCheck
     private const string UnavailableState = "Unavailable";
     private const string EngineCheckKey = "engine";
     private const string RedisCheckKey = "redis";
+    private const string ChatIntent = "chat";
+    private const string ReadyDescription = "Router is ready";
+    private const string NoDownstreamDescription = "Router has no serviceable downstream";
 
     private readonly IConnectionMultiplexer? _redis;
     private readonly IRouteTable _routeTable;
@@ -56,11 +59,11 @@ internal sealed class RouterReadyCheck : IHealthCheck
             return await CheckProvidersAsync(checks, redisDegraded, cancellationToken)
                 .ConfigureAwait(false);
         }
-        string? endpoint = _routeTable.GetTargetEndpoint("chat");
+        string? endpoint = _routeTable.GetTargetEndpoint(ChatIntent);
         if (string.IsNullOrWhiteSpace(endpoint))
         {
             checks[EngineCheckKey] = "No Engine endpoint is available";
-            return HealthCheckResult.Unhealthy("Router has no serviceable downstream", data: checks);
+            return HealthCheckResult.Unhealthy(NoDownstreamDescription, data: checks);
         }
 
         if (await _probe.IsReadyAsync(endpoint, cancellationToken).ConfigureAwait(false))
@@ -69,12 +72,12 @@ internal sealed class RouterReadyCheck : IHealthCheck
             checks[EngineCheckKey] = $"Engine is ready: {endpoint}";
             return redisDegraded
                 ? HealthCheckResult.Degraded("Router is serving through a degraded discovery path", data: checks)
-                : HealthCheckResult.Healthy("Router is ready", data: checks);
+                : HealthCheckResult.Healthy(ReadyDescription, data: checks);
         }
 
         _healthTracker.ReportFailure(endpoint);
         RouterLog.DownstreamQuarantined(_logger, endpoint);
-        string? fallbackEndpoint = _routeTable.GetTargetEndpoint("chat");
+        string? fallbackEndpoint = _routeTable.GetTargetEndpoint(ChatIntent);
         if (!string.IsNullOrWhiteSpace(fallbackEndpoint) &&
             !string.Equals(endpoint, fallbackEndpoint, StringComparison.OrdinalIgnoreCase) &&
             await _probe.IsReadyAsync(fallbackEndpoint, cancellationToken).ConfigureAwait(false))
@@ -114,10 +117,10 @@ internal sealed class RouterReadyCheck : IHealthCheck
                 checks[provider.Id] = UnavailableState;
             }
         }
-        return !anyReady ? HealthCheckResult.Unhealthy("Router has no serviceable downstream", data: checks)
+        return !anyReady ? HealthCheckResult.Unhealthy(NoDownstreamDescription, data: checks)
             : redisDegraded || checks.Values.Contains(UnavailableState) || _decisionModel?.IsDegraded == true
                 ? HealthCheckResult.Degraded("Router is serving through a degraded dependency path", data: checks)
-                : HealthCheckResult.Healthy("Router is ready", data: checks);
+                : HealthCheckResult.Healthy(ReadyDescription, data: checks);
     }
 
     private async Task<bool> CheckRedisAsync(
