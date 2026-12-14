@@ -8,6 +8,8 @@ namespace OpenAgent.Router.Middleware;
 
 internal sealed class RateLimitingMiddleware(RequestDelegate next, ILogger<RateLimitingMiddleware> logger)
 {
+    private const int MinRetryAfterSeconds = 1;
+
     public async Task InvokeAsync(
         HttpContext context,
         IAgentUserContext userContext,
@@ -28,7 +30,7 @@ internal sealed class RateLimitingMiddleware(RequestDelegate next, ILogger<RateL
             RouterLog.RateLimited(
                 logger, RouterRequestMetadata.GetAction(context), clientId,
                 userContext.UserId, tenantId, Activity.Current?.Id ?? context.TraceIdentifier);
-            int retryAfterSeconds = Math.Max((int)Math.Ceiling(decision.RetryAfter.TotalSeconds), 1);
+            int retryAfterSeconds = Math.Max((int)Math.Ceiling(decision.RetryAfter.TotalSeconds), MinRetryAfterSeconds);
             context.Response.Headers.RetryAfter = retryAfterSeconds.ToString(
                 System.Globalization.CultureInfo.InvariantCulture);
             await RouterProblem.WriteAsync(
