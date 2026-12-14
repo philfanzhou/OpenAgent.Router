@@ -24,6 +24,9 @@ internal static class ChatRequestParser
     private const string ModelProperty = "model";
     private const string StreamProperty = "stream";
     private const string PreviousResponseIdProperty = "previous_response_id";
+    private const string RoleProperty = "role";
+    private const string ContentProperty = "content";
+    private const string TextProperty = "text";
 
     internal static ChatRequestInfo Parse(ChatProtocol protocol, byte[] body)
     {
@@ -50,7 +53,7 @@ internal static class ChatRequestParser
         {
             foreach (JsonObject item in items.OfType<JsonObject>())
             {
-                turns.Add((ReadString(item["role"]) ?? string.Empty, TextOf(item["content"])));
+                turns.Add((ReadString(item[RoleProperty]) ?? string.Empty, TextOf(item[ContentProperty])));
             }
         }
 
@@ -75,7 +78,7 @@ internal static class ChatRequestParser
     {
         JsonValue value when value.TryGetValue(out string? text) => text,
         JsonArray parts => string.Join("\n", parts.OfType<JsonObject>()
-            .Select(part => part["text"] is JsonValue t && t.TryGetValue(out string? s) ? s : null)
+            .Select(part => part[TextProperty] is JsonValue t && t.TryGetValue(out string? s) ? s : null)
             .Where(text => !string.IsNullOrEmpty(text))),
         _ => string.Empty
     };

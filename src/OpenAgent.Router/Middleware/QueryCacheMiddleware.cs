@@ -12,6 +12,8 @@ internal sealed class QueryCacheMiddleware(
     RouterCacheSettings settings)
 {
     internal const string QueryItemKey = "RouterQuery";
+    private const string QueryProperty = "query";
+    private const string MessageProperty = "message";
 
     public async Task InvokeAsync(
         HttpContext context,
@@ -113,12 +115,12 @@ internal sealed class QueryCacheMiddleware(
     internal static string ExtractQuery(byte[] canonicalBody)
     {
         using JsonDocument json = JsonDocument.Parse(canonicalBody);
-        if (json.RootElement.TryGetProperty("query", out JsonElement query))
+        if (json.RootElement.TryGetProperty(QueryProperty, out JsonElement query))
         {
             return query.GetString() ?? string.Empty;
         }
 
-        return json.RootElement.TryGetProperty("message", out JsonElement message)
+        return json.RootElement.TryGetProperty(MessageProperty, out JsonElement message)
             ? message.GetString() ?? string.Empty
             : string.Empty;
     }
