@@ -4,7 +4,6 @@ using OpenAgent.Contracts.Security;
 using OpenAgent.Router.Hosting.Errors;
 using OpenAgent.Router.Observability;
 using OpenAgent.Router.Middleware;
-using OpenAgent.Router.Models;
 using Yarp.ReverseProxy.Forwarder;
 
 namespace OpenAgent.Router.Endpoints;
