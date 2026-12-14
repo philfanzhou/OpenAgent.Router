@@ -15,6 +15,7 @@ internal static class RouterCachePolicy
     private const string VaryCookie = "cookie";
     private const string VaryUserId = "x-user-id";
     private const string VaryConversationId = "x-conversation-id";
+    internal const string ConversationHeader = "X-Conversation-Id";
 
     /// <summary>The standard chat protocols ask for a stream with <c>"stream": true</c> in the body.</summary>
     internal static bool IsStreamingRequest(HttpRequest request, RequestBodySnapshot snapshot)
@@ -55,7 +56,7 @@ internal static class RouterCachePolicy
     {
         if (snapshot.IsOversized
             || snapshot.Digest.Length == 0
-            || request.Headers["X-Conversation-Id"].Count > 0
+            || request.Headers[ConversationHeader].Count > 0
             || HasDirective(request.Headers.CacheControl, NoStoreDirective)
             || HasDirective(request.Headers.CacheControl, NoCacheDirective))
         {
