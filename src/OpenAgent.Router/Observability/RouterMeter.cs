@@ -54,20 +54,12 @@ internal static class RouterMeter
 
     public static void RecordForward(string? action, bool succeeded)
     {
-        ForwardsTotal.Add(1, new TagList
-        {
-            { ActionTag, NormalizeAction(action) },
-            { OutcomeTag, succeeded ? "success" : "failure" }
-        });
+        ForwardsTotal.Add(1, OutcomeTags(action, succeeded));
     }
 
     public static void RecordSseCompletion(string? action, TimeSpan duration, bool succeeded)
     {
-        SseDuration.Record(duration.TotalSeconds, new TagList
-        {
-            { ActionTag, NormalizeAction(action) },
-            { OutcomeTag, succeeded ? "success" : "failure" }
-        });
+        SseDuration.Record(duration.TotalSeconds, OutcomeTags(action, succeeded));
     }
 
     /// <summary>
@@ -130,6 +122,12 @@ internal static class RouterMeter
             { CacheTag, NormalizeCache(cache) }
         });
     }
+
+    private static TagList OutcomeTags(string? action, bool succeeded) => new()
+    {
+        { ActionTag, NormalizeAction(action) },
+        { OutcomeTag, succeeded ? "success" : "failure" }
+    };
 
     private static string Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value)
