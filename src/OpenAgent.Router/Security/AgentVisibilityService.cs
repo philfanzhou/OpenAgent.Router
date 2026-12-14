@@ -8,6 +8,8 @@ namespace OpenAgent.Router.Security;
 
 internal sealed class AgentVisibilityService : IAgentVisibilityService
 {
+    private const string AclKeyPrefix = "agent:acl:";
+
     private readonly ILogger<AgentVisibilityService> _logger;
     private readonly IConnectionMultiplexer? _redis;
     private readonly AgentConfigAccessor _configAccessor;
@@ -58,7 +60,7 @@ internal sealed class AgentVisibilityService : IAgentVisibilityService
             try
             {
                 var db = _redis.GetDatabase();
-                var value = await db.StringGetAsync($"agent:acl:{agentId}")
+                var value = await db.StringGetAsync(AclKeyPrefix + agentId)
                     .WaitAsync(cancellationToken).ConfigureAwait(false);
                 aclJson = value.HasValue ? value.ToString() : null;
             }
