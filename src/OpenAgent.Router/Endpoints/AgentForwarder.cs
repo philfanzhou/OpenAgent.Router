@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using OpenAgent.Contracts.Security;
 using OpenAgent.Router.Hosting;
-using OpenAgent.Router.Hosting.Errors;
 using OpenAgent.Router.Models;
 using OpenAgent.Router.Observability;
 using Yarp.ReverseProxy.Forwarder;
