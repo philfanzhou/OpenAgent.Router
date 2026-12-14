@@ -102,10 +102,6 @@ public class RedisRateLimiter : IRateLimiter
         {
             throw;
         }
-        catch (RedisException ex)
-        {
-            return HandleRedisFailure(clientId, ex);
-        }
         catch (Exception ex)
         {
             return HandleRedisFailure(clientId, ex);
