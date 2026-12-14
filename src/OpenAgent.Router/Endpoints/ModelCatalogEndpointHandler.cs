@@ -23,7 +23,7 @@ internal static class ModelCatalogEndpointHandler
         }
         if (string.IsNullOrWhiteSpace(userContext.TenantId))
         {
-            return ProblemResult(new AgentRoutingException(
+            return RouterProblem.FromException(new AgentRoutingException(
                 StatusCodes.Status400BadRequest, RouterErrorCodes.InvalidTenant, "Tenant ID is required"), context);
         }
 
@@ -39,12 +39,9 @@ internal static class ModelCatalogEndpointHandler
         }
         catch (AgentRoutingException exception)
         {
-            return ProblemResult(exception, context);
+            return RouterProblem.FromException(exception, context);
         }
     }
-
-    private static IResult ProblemResult(AgentRoutingException exception, HttpContext context) =>
-        RouterProblem.Result(RouterProblem.From(exception, context));
 
     private static object Model(string id, string name, string description, string owner) => new
     {
