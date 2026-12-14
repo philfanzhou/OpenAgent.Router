@@ -8,12 +8,15 @@ namespace OpenAgent.Router;
 
 public static class RouterEndpointExtensions
 {
+    private const int HttpClientTimeoutSeconds = 15;
+    private const int ForwarderTimeoutSeconds = 100;
+
     public static IEndpointRouteBuilder MapRouterEndpoints(this IEndpointRouteBuilder app)
     {
         var httpClient = new HttpMessageInvoker(HttpClientSecurity.CreateSocketsHttpHandler(
             app.ServiceProvider.GetRequiredService<IConfiguration>(),
-            TimeSpan.FromSeconds(15)));
-        var requestConfig = new ForwarderRequestConfig { ActivityTimeout = TimeSpan.FromSeconds(100) };
+            TimeSpan.FromSeconds(HttpClientTimeoutSeconds)));
+        var requestConfig = new ForwarderRequestConfig { ActivityTimeout = TimeSpan.FromSeconds(ForwarderTimeoutSeconds) };
 
         foreach (ChatProtocol protocol in Enum.GetValues<ChatProtocol>())
         {

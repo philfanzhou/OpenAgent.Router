@@ -16,6 +16,7 @@ internal static class ChatEndpointHandler
     internal const string SelectedAgentHeader = "X-OpenAgent-Selected-Agent-Id";
     private const string AutoModel = "auto";
     private const int MaxBodyBytes = 32 * 1024 * 1024;
+    private const int ReadChunkSize = 81920;
 
     internal static async Task<IResult> HandleAsync(
         ChatProtocol protocol,
@@ -118,7 +119,7 @@ internal static class ChatEndpointHandler
     {
         if (request.Body.CanSeek) request.Body.Position = 0;
         using MemoryStream buffer = new();
-        byte[] chunk = new byte[81920];
+        byte[] chunk = new byte[ReadChunkSize];
         int read;
         while ((read = await request.Body.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
         {
