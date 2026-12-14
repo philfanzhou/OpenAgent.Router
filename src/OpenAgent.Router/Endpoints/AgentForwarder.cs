@@ -35,7 +35,6 @@ internal sealed class AgentForwarder(
         string? sessionId,
         CancellationToken cancellationToken)
     {
-        bool isStreaming = streaming;
         string action = streaming ? "stream" : "chat";
         long forwardingStarted = Stopwatch.GetTimestamp();
         IAgentUserContext userContext = context.RequestServices
@@ -50,7 +49,7 @@ internal sealed class AgentForwarder(
             cancellationToken).ConfigureAwait(false);
         if (target == null)
         {
-            RecordForwardOutcome(action, succeeded: false, isStreaming, forwardingStarted);
+            RecordForwardOutcome(action, succeeded: false, streaming, forwardingStarted);
             await RouterProblem.WriteAsync(
                 context,
                 RouterProblem.From(new AgentRoutingException(
@@ -60,7 +59,7 @@ internal sealed class AgentForwarder(
             return;
         }
 
-        ForwarderRequestConfig requestConfig = isStreaming
+        ForwarderRequestConfig requestConfig = streaming
             ? StreamingRequestConfig
             : DefaultRequestConfig;
         ForwarderError error;
@@ -89,7 +88,7 @@ internal sealed class AgentForwarder(
                 action,
                 target.RequestUri.ToString(),
                 traceId);
-            RecordForwardOutcome(action, succeeded: false, isStreaming, forwardingStarted);
+            RecordForwardOutcome(action, succeeded: false, streaming, forwardingStarted);
             throw;
         }
         RouterLog.ProviderForwardingResponse(
@@ -107,7 +106,7 @@ internal sealed class AgentForwarder(
         {
             return;
         }
-        RecordForwardOutcome(action, succeeded, isStreaming, forwardingStarted);
+        RecordForwardOutcome(action, succeeded, streaming, forwardingStarted);
         if (succeeded)
         {
             healthTracker.ReportSuccess(target.DestinationPrefix);
@@ -139,11 +138,11 @@ internal sealed class AgentForwarder(
     private static void RecordForwardOutcome(
         string action,
         bool succeeded,
-        bool isStreaming,
+        bool streaming,
         long forwardingStarted)
     {
         RouterMeter.RecordForward(action, succeeded);
-        if (isStreaming)
+        if (streaming)
         {
             RouterMeter.RecordSseCompletion(
                 action,
