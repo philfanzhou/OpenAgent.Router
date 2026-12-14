@@ -2,6 +2,12 @@ namespace OpenAgent.Router.Options;
 
 internal sealed class RouterCacheSettings
 {
+    private const string SectionName = "RouterSettings:Caching";
+    private const string MaxRequestBodyBytesKey = "MaxRequestBodyBytes";
+    private const string MaxResponseBodyBytesKey = "MaxResponseBodyBytes";
+    private const string IdempotencyTtlSecondsKey = "IdempotencyTtlSeconds";
+    private const string IdempotencyPendingTtlSecondsKey = "IdempotencyPendingTtlSeconds";
+    private const string QueryTtlSecondsKey = "QueryTtlSeconds";
     private const int DefaultMaxRequestBodyBytes = 1024 * 1024;
     private const int DefaultMaxResponseBodyBytes = 4 * 1024 * 1024;
     private const int MinBodyBytes = 1024;
@@ -19,25 +25,25 @@ internal sealed class RouterCacheSettings
 
     internal RouterCacheSettings(IConfiguration configuration)
     {
-        IConfigurationSection section = configuration.GetSection("RouterSettings:Caching");
+        IConfigurationSection section = configuration.GetSection(SectionName);
         MaxRequestBodyBytes = Math.Clamp(
-            section.GetValue("MaxRequestBodyBytes", DefaultMaxRequestBodyBytes),
+            section.GetValue(MaxRequestBodyBytesKey, DefaultMaxRequestBodyBytes),
             MinBodyBytes,
             MaxRequestBodyBytesLimit);
         MaxResponseBodyBytes = Math.Clamp(
-            section.GetValue("MaxResponseBodyBytes", DefaultMaxResponseBodyBytes),
+            section.GetValue(MaxResponseBodyBytesKey, DefaultMaxResponseBodyBytes),
             MinBodyBytes,
             MaxResponseBodyBytesLimit);
         IdempotencyTimeToLive = TimeSpan.FromSeconds(Math.Clamp(
-            section.GetValue("IdempotencyTtlSeconds", DefaultIdempotencyTtlSeconds),
+            section.GetValue(IdempotencyTtlSecondsKey, DefaultIdempotencyTtlSeconds),
             MinIdempotencyTtlSeconds,
             MaxIdempotencyTtlSeconds));
         IdempotencyPendingTimeToLive = TimeSpan.FromSeconds(Math.Clamp(
-            section.GetValue("IdempotencyPendingTtlSeconds", DefaultIdempotencyPendingTtlSeconds),
+            section.GetValue(IdempotencyPendingTtlSecondsKey, DefaultIdempotencyPendingTtlSeconds),
             MinIdempotencyPendingTtlSeconds,
             MaxIdempotencyPendingTtlSeconds));
         QueryTimeToLive = TimeSpan.FromSeconds(Math.Clamp(
-            section.GetValue("QueryTtlSeconds", DefaultQueryTtlSeconds),
+            section.GetValue(QueryTtlSecondsKey, DefaultQueryTtlSeconds),
             MinQueryTtlSeconds,
             MaxQueryTtlSeconds));
     }

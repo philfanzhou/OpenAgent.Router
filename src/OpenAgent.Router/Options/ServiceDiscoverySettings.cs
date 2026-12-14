@@ -14,6 +14,10 @@ internal sealed record ServiceDiscoverySettings(
 {
     internal const string SectionName = "RouterSettings:ServiceDiscovery";
 
+    private const string RefreshIntervalSecondsKey = "RefreshIntervalSeconds";
+    private const string HeartbeatStaleAfterSecondsKey = "HeartbeatStaleAfterSeconds";
+    private const string SnapshotMaxAgeSecondsKey = "SnapshotMaxAgeSeconds";
+    private const string RedisFailureModeKey = "RedisFailureMode";
     private const int DefaultRefreshIntervalSeconds = 5;
     private const int DefaultHeartbeatStaleAfterSeconds = 60;
     private const int DefaultSnapshotMaxAgeSeconds = 15;
@@ -23,10 +27,10 @@ internal sealed record ServiceDiscoverySettings(
     {
         IConfigurationSection section = configuration.GetSection(SectionName);
         return new(
-            TimeSpan.FromSeconds(Math.Max(section.GetValue("RefreshIntervalSeconds", DefaultRefreshIntervalSeconds), MinimumIntervalSeconds)),
-            TimeSpan.FromSeconds(Math.Max(section.GetValue("HeartbeatStaleAfterSeconds", DefaultHeartbeatStaleAfterSeconds), MinimumIntervalSeconds)),
-            TimeSpan.FromSeconds(Math.Max(section.GetValue("SnapshotMaxAgeSeconds", DefaultSnapshotMaxAgeSeconds), MinimumIntervalSeconds)),
-            Enum.TryParse(section["RedisFailureMode"], true, out RedisDiscoveryFailureMode mode)
+            TimeSpan.FromSeconds(Math.Max(section.GetValue(RefreshIntervalSecondsKey, DefaultRefreshIntervalSeconds), MinimumIntervalSeconds)),
+            TimeSpan.FromSeconds(Math.Max(section.GetValue(HeartbeatStaleAfterSecondsKey, DefaultHeartbeatStaleAfterSeconds), MinimumIntervalSeconds)),
+            TimeSpan.FromSeconds(Math.Max(section.GetValue(SnapshotMaxAgeSecondsKey, DefaultSnapshotMaxAgeSeconds), MinimumIntervalSeconds)),
+            Enum.TryParse(section[RedisFailureModeKey], true, out RedisDiscoveryFailureMode mode)
                 ? mode
                 : RedisDiscoveryFailureMode.StaticOnly);
     }
