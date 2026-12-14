@@ -24,6 +24,7 @@ internal sealed class BasicAuthenticationHandler(
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     internal const string SchemeName = "Basic";
+    private const string BasicPrefix = "Basic ";
 
     private readonly AgentAuthenticationOptions _authenticationOptions = authenticationOptions.Value;
     private readonly IHostEnvironment _environment = environment;
@@ -38,7 +39,7 @@ internal sealed class BasicAuthenticationHandler(
 
         string? authorization = Request.Headers.Authorization.FirstOrDefault();
         if (string.IsNullOrWhiteSpace(authorization)
-            || !authorization.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
+            || !authorization.StartsWith(BasicPrefix, StringComparison.OrdinalIgnoreCase))
         {
             if (IsDevelopmentAnonymousAllowed())
             {
@@ -49,7 +50,7 @@ internal sealed class BasicAuthenticationHandler(
             return Task.FromResult(AuthenticateResult.NoResult());
         }
 
-        string encoded = authorization["Basic ".Length..].Trim();
+        string encoded = authorization[BasicPrefix.Length..].Trim();
         string decoded;
         try
         {
