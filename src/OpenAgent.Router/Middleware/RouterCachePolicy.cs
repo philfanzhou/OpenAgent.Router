@@ -5,8 +5,16 @@ namespace OpenAgent.Router.Middleware;
 internal static class RouterCachePolicy
 {
     private const string EventStreamContentType = "text/event-stream";
+    private const string NewLineDelimitedJsonContentType = "application/x-ndjson";
+    private const string JsonContentType = "application/json";
     private const string NoStoreDirective = "no-store";
     private const string NoCacheDirective = "no-cache";
+    private const string PublicDirective = "public";
+    private const string PrivateDirective = "private";
+    private const string VaryAuthorization = "authorization";
+    private const string VaryCookie = "cookie";
+    private const string VaryUserId = "x-user-id";
+    private const string VaryConversationId = "x-conversation-id";
 
     /// <summary>The standard chat protocols ask for a stream with <c>"stream": true</c> in the body.</summary>
     internal static bool IsStreamingRequest(HttpRequest request, RequestBodySnapshot snapshot)
@@ -35,7 +43,7 @@ internal static class RouterCachePolicy
             EventStreamContentType,
             StringComparison.OrdinalIgnoreCase) == true
             || contentType?.StartsWith(
-                "application/x-ndjson",
+                NewLineDelimitedJsonContentType,
                 StringComparison.OrdinalIgnoreCase) == true;
     }
 
@@ -95,11 +103,11 @@ internal static class RouterCachePolicy
         if (!IsSuccessful(response.StatusCode)
             || IsStreamingContentType(response.ContentType)
             || response.ContentType?.StartsWith(
-                "application/json",
+                JsonContentType,
                 StringComparison.OrdinalIgnoreCase) != true
             || response.Headers.SetCookie.Count > 0
-            || !HasDirective(response.Headers.CacheControl, "public")
-            || HasDirective(response.Headers.CacheControl, "private")
+            || !HasDirective(response.Headers.CacheControl, PublicDirective)
+            || HasDirective(response.Headers.CacheControl, PrivateDirective)
             || HasDirective(response.Headers.CacheControl, NoStoreDirective)
             || HasDirective(response.Headers.CacheControl, NoCacheDirective))
         {
@@ -107,10 +115,10 @@ internal static class RouterCachePolicy
         }
 
         string vary = response.Headers.Vary.ToString();
-        return !vary.Contains("authorization", StringComparison.OrdinalIgnoreCase)
-            && !vary.Contains("cookie", StringComparison.OrdinalIgnoreCase)
-            && !vary.Contains("x-user-id", StringComparison.OrdinalIgnoreCase)
-            && !vary.Contains("x-conversation-id", StringComparison.OrdinalIgnoreCase);
+        return !vary.Contains(VaryAuthorization, StringComparison.OrdinalIgnoreCase)
+            && !vary.Contains(VaryCookie, StringComparison.OrdinalIgnoreCase)
+            && !vary.Contains(VaryUserId, StringComparison.OrdinalIgnoreCase)
+            && !vary.Contains(VaryConversationId, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool HasDirective(string? values, string directive)
