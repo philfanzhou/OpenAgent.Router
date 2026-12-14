@@ -44,16 +44,7 @@ builder.Services.AddScoped<IAgentUserContext>(sp =>
     }
 
     // Fallback for requests that bypass the middleware (e.g., health checks)
-    return new AgentUserContext
-    {
-        UserId = "anonymous",
-        TenantId = null,
-        Groups = new List<string>(),
-        Roles = new List<string>(),
-        Claims = new Dictionary<string, string>(),
-        Audience = new List<string> { "router" },
-        IsAuthenticated = false
-    };
+    return JwtUserContextMiddleware.CreateAnonymousUserContext();
 });
 
 builder.Services.AddRouterRuntime(builder.Configuration);

@@ -87,22 +87,25 @@ public class JwtUserContextMiddleware
         }
         else
         {
-            userContext = new AgentUserContext
-            {
-                UserId = "anonymous",
-                TenantId = null,
-                Groups = new List<string>(),
-                Roles = new List<string>(),
-                Claims = new Dictionary<string, string>(),
-                Audience = new List<string> { "router" },
-                IsAuthenticated = false
-            };
+            userContext = CreateAnonymousUserContext();
         }
 
         context.Items[UserContextItemKey] = userContext;
 
         await _next(context);
     }
+
+    /// <summary>Creates the unauthenticated context shared with the DI fallback in Program.</summary>
+    internal static IAgentUserContext CreateAnonymousUserContext() => new AgentUserContext
+    {
+        UserId = "anonymous",
+        TenantId = null,
+        Groups = new List<string>(),
+        Roles = new List<string>(),
+        Claims = new Dictionary<string, string>(),
+        Audience = new List<string> { "router" },
+        IsAuthenticated = false
+    };
 
     private static List<string> ClaimValues(ClaimsPrincipal user, params string[] claimTypes) =>
         user.Claims
