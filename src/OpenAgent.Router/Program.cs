@@ -29,7 +29,7 @@ builder.Services.AddAgentHost(builder.Configuration, options =>
 });
 
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddHttpClient("ThirdPartyApiKeyEngine");
+builder.Services.AddHttpClient(EngineApiKeyIdentityResolver.ClientName);
 builder.Services.AddScoped<IThirdPartyApiKeyIdentityResolver, EngineApiKeyIdentityResolver>();
 builder.Services.AddAuthorization();
 
