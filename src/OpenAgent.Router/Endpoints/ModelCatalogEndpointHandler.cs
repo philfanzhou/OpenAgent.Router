@@ -23,8 +23,7 @@ internal static class ModelCatalogEndpointHandler
         }
         if (string.IsNullOrWhiteSpace(userContext.TenantId))
         {
-            return RouterProblem.FromException(new AgentRoutingException(
-                StatusCodes.Status400BadRequest, RouterErrorCodes.InvalidTenant, "Tenant ID is required"), context);
+            return RouterProblem.FromException(AgentRoutingException.TenantRequired(), context);
         }
 
         try
