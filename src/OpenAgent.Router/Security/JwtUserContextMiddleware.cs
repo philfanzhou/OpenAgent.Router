@@ -60,24 +60,15 @@ public class JwtUserContextMiddleware
                     "A tenant identifier is required for this request.");
             }
 
-            var roles = context.User.Claims
-                .Where(c => c.Type == ClaimTypes.Role || c.Type == RolesClaimType)
-                .Select(c => c.Value)
-                .ToList();
+            var roles = ClaimValues(context.User, ClaimTypes.Role, RolesClaimType);
 
-            var groups = context.User.Claims
-                .Where(c => c.Type == GroupsClaimType || c.Type == GroupClaimType)
-                .Select(c => c.Value)
-                .ToList();
+            var groups = ClaimValues(context.User, GroupsClaimType, GroupClaimType);
 
             var claims = context.User.Claims
                 .GroupBy(c => c.Type)
                 .ToDictionary(g => g.Key, g => string.Join(",", g.Select(c => c.Value)));
 
-            var audience = context.User.Claims
-                .Where(c => c.Type == AudienceClaimType)
-                .Select(c => c.Value)
-                .ToList();
+            var audience = ClaimValues(context.User, AudienceClaimType);
 
             userContext = new AgentUserContext
             {
@@ -112,6 +103,12 @@ public class JwtUserContextMiddleware
 
         await _next(context);
     }
+
+    private static List<string> ClaimValues(ClaimsPrincipal user, params string[] claimTypes) =>
+        user.Claims
+            .Where(claim => claimTypes.Contains(claim.Type))
+            .Select(claim => claim.Value)
+            .ToList();
 
     private static bool RequiresTenant(PathString path) =>
         path.StartsWithSegments(TenantRequiredPathPrefix)
