@@ -25,6 +25,10 @@ internal static class RouterProblem
             context.Request.Path,
             AgentProblemDetails.ResolveTraceId(context));
 
+    /// <summary>Maps a routing exception straight to the ProblemDetails result the endpoints return.</summary>
+    internal static IResult FromException(AgentRoutingException exception, HttpContext context) =>
+        Result(From(exception, context));
+
     internal static IResult Result(ProblemDetails problem) => new ProblemResult(problem);
 
     internal static Task WriteAsync(HttpContext context, ProblemDetails problem, CancellationToken cancellationToken = default)
