@@ -57,7 +57,7 @@ internal sealed class QueryCacheMiddleware(
                     RouterRequestMetadata.GetAction(context),
                     userContext.UserId,
                     tenantId,
-                    context.Request.Headers["X-Conversation-Id"].FirstOrDefault(),
+                    context.Request.Headers[RouterCachePolicy.ConversationHeader].FirstOrDefault(),
                     Activity.Current?.Id ?? context.TraceIdentifier);
                 RouterMeter.RecordCacheHit("query");
                 await ReplayAsync(context, cached).ConfigureAwait(false);

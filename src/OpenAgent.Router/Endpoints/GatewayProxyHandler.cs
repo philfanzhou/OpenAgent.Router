@@ -3,6 +3,7 @@ using OpenAgent.Contracts.Requests;
 using OpenAgent.Contracts.Security;
 using OpenAgent.Router.Hosting.Errors;
 using OpenAgent.Router.Observability;
+using OpenAgent.Router.Middleware;
 using OpenAgent.Router.Models;
 using Yarp.ReverseProxy.Forwarder;
 
@@ -30,7 +31,7 @@ internal static class GatewayProxyHandler
             ? userContext.TenantId
             : null;
         string? conversationId = userContext.IsAuthenticated
-            ? context.Request.Headers["X-Conversation-Id"].FirstOrDefault()
+            ? context.Request.Headers[RouterCachePolicy.ConversationHeader].FirstOrDefault()
             : null;
         string? targetEndpoint = routeTable.GetTargetEndpoint("chat", tenantId, conversationId);
         if (string.IsNullOrWhiteSpace(targetEndpoint))
