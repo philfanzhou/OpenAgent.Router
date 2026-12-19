@@ -23,7 +23,6 @@ internal sealed class IntentAgentSelector(
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<string?> SelectAsync(
-        AgentProviderRequestContext requestContext,
         string message,
         IReadOnlyList<AgentSummary> candidates,
         CancellationToken cancellationToken)
@@ -50,7 +49,6 @@ internal sealed class IntentAgentSelector(
             {
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
             }
-            // Never forward the caller's credentials, model profile or arbitrary context to the model.
             // jev choice question: criteria maps each candidate agent ID to what it handles.
             request.Content = new StringContent(JsonSerializer.Serialize(new
             {
@@ -84,7 +82,7 @@ internal sealed class IntentAgentSelector(
             if (count > options.MaxResponseBytes) return Report(null);
             using JsonDocument body = JsonDocument.Parse(buffer.AsMemory(0, count));
             JsonElement answer = body.RootElement.GetProperty("answers").GetProperty(QuestionKey);
-            IntentRecognitionResult? result = new(
+            IntentRecognitionResult result = new(
                 answer.GetProperty("choice").GetString()!,
                 answer.GetProperty("confidence").GetDouble());
             return Report(ValidateResult(result, candidates, routingOptions.Value.MinimumConfidence));
