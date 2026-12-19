@@ -12,7 +12,6 @@ internal sealed class AgentVisibilityService : IAgentVisibilityService
 
     private readonly ILogger<AgentVisibilityService> _logger;
     private readonly IConnectionMultiplexer? _redis;
-    private readonly AgentConfigAccessor _configAccessor;
 
     public AgentVisibilityService(
         ILogger<AgentVisibilityService> logger,
@@ -20,7 +19,6 @@ internal sealed class AgentVisibilityService : IAgentVisibilityService
     {
         _logger = logger;
         _redis = redis;
-        _configAccessor = new AgentConfigAccessor(redis, logger);
     }
 
     public async Task<bool> IsAgentVisibleToUserAsync(string agentId, IAgentUserContext userContext, CancellationToken cancellationToken = default)
@@ -39,16 +37,6 @@ internal sealed class AgentVisibilityService : IAgentVisibilityService
         }
 
         return allowed;
-    }
-
-    public async Task<List<string>> GetPublishedAgentIdsAsync(CancellationToken cancellationToken = default)
-    {
-        return await _configAccessor.GetPublishedAgentIdsAsync(cancellationToken);
-    }
-
-    public async Task<string?> GetAgentConfigAsync(string agentId, CancellationToken cancellationToken = default)
-    {
-        return await _configAccessor.GetAgentConfigAsync(agentId, cancellationToken);
     }
 
     private async Task<AgentAclEntry?> GetAclEntryAsync(string agentId, CancellationToken cancellationToken)
