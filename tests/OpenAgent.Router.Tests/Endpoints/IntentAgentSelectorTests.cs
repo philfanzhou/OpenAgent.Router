@@ -1,11 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using OpenAgent.Contracts.Configuration;
-using OpenAgent.Contracts.Security;
 using OpenAgent.Router.Endpoints;
-using OpenAgent.Router.Models;
 using OpenAgent.Router.Options;
 using Xunit;
 
@@ -27,13 +24,11 @@ public class IntentAgentSelectorTests
         Assert.Equal(expected, IntentAgentSelector.ValidateResult(new(id, confidence), Candidates, 0.5));
 
     [Fact]
-    public async Task DedicatedModel_ReceivesPromptAndCandidatesWithoutCallerCredentialsOrProfile()
+    public async Task SelectAsync_UsesRoutingCredentialsAndOnlySendsStateAndQuestions()
     {
         var handler = new Handler();
         var selector = Create(handler);
-        string? result = await selector.SelectAsync(new AgentProviderRequestContext(
-            new AgentUserContext { UserId = "user", TenantId = "tenant" }, "Bearer caller-secret"),
-            "find invoice", Candidates, CancellationToken.None);
+        string? result = await selector.SelectAsync("find invoice", Candidates, CancellationToken.None);
         Assert.Equal("finance", result);
         Assert.Equal("Bearer routing-secret", handler.Authorization);
         using var body = JsonDocument.Parse(handler.RequestBody!);
@@ -41,8 +36,8 @@ public class IntentAgentSelectorTests
         JsonElement question = body.RootElement.GetProperty("questions").GetProperty("agent");
         Assert.Equal("choice", question.GetProperty("type").GetString());
         Assert.Equal("Handles invoices", question.GetProperty("criteria").GetProperty("finance").GetString());
-        Assert.DoesNotContain("caller-secret", handler.RequestBody);
-            }
+        Assert.Equal(["questions", "state"], body.RootElement.EnumerateObject().Select(p => p.Name).Order());
+    }
 
     [Theory]
     [InlineData("not json")]
@@ -54,25 +49,25 @@ public class IntentAgentSelectorTests
     public async Task InvalidDecision_ReturnsNoSelection(string content)
     {
         var selector = Create(new Handler { Content = content });
-        Assert.Null(await selector.SelectAsync(Context(), "invoice", Candidates, CancellationToken.None));
+        Assert.Null(await selector.SelectAsync("invoice", Candidates, CancellationToken.None));
     }
 
     [Fact]
     public async Task GatewayFailure_ReturnsNoSelection()
     {
         var selector = Create(new Handler { Status = HttpStatusCode.TooManyRequests });
-        Assert.Null(await selector.SelectAsync(Context(), "invoice", Candidates, CancellationToken.None));
+        Assert.Null(await selector.SelectAsync("invoice", Candidates, CancellationToken.None));
     }
 
     [Fact]
     public async Task Timeout_ReturnsNoSelectionButCallerCancellationPropagates()
     {
         var selector = Create(new Handler { Delay = true }, timeoutMs: 20);
-        Assert.Null(await selector.SelectAsync(Context(), "invoice", Candidates, CancellationToken.None));
+        Assert.Null(await selector.SelectAsync("invoice", Candidates, CancellationToken.None));
         using var canceled = new CancellationTokenSource();
         canceled.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            selector.SelectAsync(Context(), "invoice", Candidates, canceled.Token));
+            selector.SelectAsync("invoice", Candidates, canceled.Token));
     }
 
     [Fact]
@@ -80,7 +75,7 @@ public class IntentAgentSelectorTests
     {
         var handler = new Handler();
         var selector = Create(handler);
-        Assert.Null(await selector.SelectAsync(Context(), new string('x', 8000), Candidates, CancellationToken.None));
+        Assert.Null(await selector.SelectAsync(new string('x', 8000), Candidates, CancellationToken.None));
         Assert.Null(handler.RequestBody);
     }
 
@@ -88,10 +83,9 @@ public class IntentAgentSelectorTests
     public async Task OversizedResponse_ReturnsNoSelection()
     {
         var selector = Create(new Handler { Content = "{\"pad\":\"" + new string('x', 20000) + "\"}" });
-        Assert.Null(await selector.SelectAsync(Context(), "invoice", Candidates, CancellationToken.None));
+        Assert.Null(await selector.SelectAsync("invoice", Candidates, CancellationToken.None));
     }
 
-    private static AgentProviderRequestContext Context() => new(new AgentUserContext { UserId = "user", TenantId = "tenant" });
     private static IntentAgentSelector Create(Handler handler, int timeoutMs = 1000) => new(
         new ClientFactory(handler), Microsoft.Extensions.Options.Options.Create(new DecisionModelOptions
         {

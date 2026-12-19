@@ -72,7 +72,7 @@ internal sealed class AgentSelectionService(
             // A bare "ok / 好的，继续" has no topic: skip the model and take the fallback agent.
             bool trivial = TrivialMessage.IsTrivial(message);
             string? agentId = options.Value.Enabled && !trivial
-                ? await intentAgentSelector.SelectAsync(requestContext, message,
+                ? await intentAgentSelector.SelectAsync(message,
                     entries.Select(entry => entry.Agent).ToArray(), cancellationToken).ConfigureAwait(false)
                 : null;
             selected = entries.FirstOrDefault(entry => string.Equals(

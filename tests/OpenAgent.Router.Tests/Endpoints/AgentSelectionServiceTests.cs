@@ -182,8 +182,6 @@ public class AgentSelectionServiceTests
             Microsoft.Extensions.Options.Options.Create(new IntentRecognitionOptions
             {
                 Enabled = true,
-                ProviderId = "self-engine",
-                AgentId = "intent-router",
                 FallbackAgentId = "general",
                 MinimumConfidence = 0.5,
                 TimeoutMs = 5000
@@ -242,7 +240,6 @@ public class AgentSelectionServiceTests
         public int CallCount { get; private set; }
 
         public Task<string?> SelectAsync(
-            AgentProviderRequestContext requestContext,
             string message,
             IReadOnlyList<AgentSummary> candidates,
             CancellationToken cancellationToken)
