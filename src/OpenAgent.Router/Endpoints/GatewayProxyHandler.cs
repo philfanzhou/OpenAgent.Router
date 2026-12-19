@@ -17,21 +17,16 @@ internal static class GatewayProxyHandler
         IRouteTable routeTable,
         ILogger logger,
         HttpMessageInvoker httpClient,
-        ForwarderRequestConfig requestConfig,
-        bool requireAuthentication)
+        ForwarderRequestConfig requestConfig)
     {
-        if (requireAuthentication && !userContext.IsAuthenticated)
+        if (!userContext.IsAuthenticated)
         {
             return TypedResults.Problem(AgentProblemDetails.AuthenticationRequired(
                 "Authentication is required.", context));
         }
 
-        string? tenantId = userContext.IsAuthenticated
-            ? userContext.TenantId
-            : null;
-        string? conversationId = userContext.IsAuthenticated
-            ? context.Request.Headers[RouterCachePolicy.ConversationHeader].FirstOrDefault()
-            : null;
+        string? tenantId = userContext.TenantId;
+        string? conversationId = context.Request.Headers[RouterCachePolicy.ConversationHeader].FirstOrDefault();
         string? targetEndpoint = routeTable.GetTargetEndpoint("chat", tenantId, conversationId);
         if (string.IsNullOrWhiteSpace(targetEndpoint))
         {

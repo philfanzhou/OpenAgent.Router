@@ -18,6 +18,15 @@ public static class RouterEndpointExtensions
             TimeSpan.FromSeconds(HttpClientTimeoutSeconds)));
         var requestConfig = new ForwarderRequestConfig { ActivityTimeout = TimeSpan.FromSeconds(ForwarderTimeoutSeconds) };
 
+        Task<IResult> ForwardToEngine(
+            HttpContext context,
+            IHttpForwarder forwarder,
+            IAgentUserContext userContext,
+            IRouteTable routeTable,
+            ILogger<Program> logger) =>
+            GatewayProxyHandler.HandleAsync(
+                context, forwarder, userContext, routeTable, logger, httpClient, requestConfig);
+
         foreach (ChatProtocol protocol in Enum.GetValues<ChatProtocol>())
         {
             app.MapPost(ChatProtocols.Path(protocol), (
@@ -44,13 +53,7 @@ public static class RouterEndpointExtensions
             ModelCatalogEndpointHandler.HandleAsync(catalog, userContext, context, cancellationToken))
             .WithName("RouterListModels")
             .WithTags("Models");
-        app.MapGet("/api/v1/agent/me", (
-            HttpContext context,
-            IHttpForwarder forwarder,
-            IAgentUserContext userContext,
-            IRouteTable routeTable,
-            ILogger<Program> logger) =>
-            ForwardToGateway(context, forwarder, userContext, routeTable, logger, httpClient, requestConfig))
+        app.MapGet("/api/v1/agent/me", ForwardToEngine)
             .WithName("RouterCurrentUser")
             .WithTags("Agent Catalog");
         // File assets are owned by Engine, but clients use the Router as their
@@ -59,52 +62,20 @@ public static class RouterEndpointExtensions
         app.MapMethods(
             "/api/v1/agent/files/{**path}",
             [HttpMethods.Get, HttpMethods.Post],
-            (
-                HttpContext context,
-                IHttpForwarder forwarder,
-                IAgentUserContext userContext,
-                IRouteTable routeTable,
-                ILogger<Program> logger) =>
-                ForwardToGateway(context, forwarder, userContext, routeTable, logger, httpClient, requestConfig))
+            ForwardToEngine)
             .WithName("RouterFiles")
             .WithTags("Files");
         IHostEnvironment environment = app.ServiceProvider.GetRequiredService<IHostEnvironment>();
         if (environment.IsDevelopment())
         {
-            // Basic authentication is a local-development convenience and does not
-            // establish a production authorization boundary. Keep both the login
-            // endpoint and the management proxy unreachable outside Development.
+            // The management proxy is only available in Development.
             app.MapMethods(
                 "/api/v1/admin/{**path}",
                 [HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Delete, HttpMethods.Patch],
-                (
-                    HttpContext context,
-                    IHttpForwarder forwarder,
-                    IAgentUserContext userContext,
-                    IRouteTable routeTable,
-                    ILogger<Program> logger) =>
-                    ForwardToGateway(context, forwarder, userContext, routeTable, logger, httpClient, requestConfig))
+                ForwardToEngine)
                 .WithName("RouterAdminProxy")
                 .WithTags("Admin");
         }
         return app;
     }
-
-    private static Task<IResult> ForwardToGateway(
-        HttpContext context,
-        IHttpForwarder forwarder,
-        IAgentUserContext userContext,
-        IRouteTable routeTable,
-        ILogger<Program> logger,
-        HttpMessageInvoker httpClient,
-        ForwarderRequestConfig requestConfig) =>
-        GatewayProxyHandler.HandleAsync(
-            context,
-            forwarder,
-            userContext,
-            routeTable,
-            logger,
-            httpClient,
-            requestConfig,
-            requireAuthentication: true);
 }
