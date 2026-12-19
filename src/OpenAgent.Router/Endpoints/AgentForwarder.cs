@@ -115,7 +115,7 @@ internal sealed class AgentForwarder(
         healthTracker.ReportFailure(target.DestinationPrefix);
         Observability.RouterLog.DownstreamQuarantined(logger, target.DestinationPrefix);
 
-        IResult result = await ForwardingErrorHandler.HandleChatAsync(
+        await ForwardingErrorHandler.WriteChatErrorAsync(
             context,
             action,
             error,
@@ -124,9 +124,7 @@ internal sealed class AgentForwarder(
             userContext,
             tenantId,
             traceId,
-            logger,
-            cancellationToken).ConfigureAwait(false);
-        await result.ExecuteAsync(context).ConfigureAwait(false);
+            logger).ConfigureAwait(false);
     }
 
     public void Dispose() => _httpClient.Dispose();
@@ -164,7 +162,7 @@ internal sealed class AgentForwarder(
         AgentForwardingTarget target,
         IAgentProvider provider,
         string traceId,
-        string? action,
+        string action,
         ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -179,7 +177,7 @@ internal sealed class AgentForwarder(
         RouterLog.ProviderForwardingRequest(
             logger,
             provider.Id,
-            action ?? "chat",
+            action,
             request.Method.Method,
             request.RequestUri?.ToString() ?? string.Empty,
             RouterHttpLog.FormatRequestHeaders(request),
