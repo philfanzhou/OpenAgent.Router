@@ -47,6 +47,7 @@ internal static class ChatEndpointHandler
         {
             info = ChatRequestParser.Parse(protocol, await ReadBodyAsync(context.Request, cancellationToken)
                 .ConfigureAwait(false));
+            RouterMeter.RecordRequest(info.Stream);
             string? sessionId = await sessions.FindSessionAsync(requestContext, info,
                 context.Request.Headers[ChatSessionTracker.SessionHeader].FirstOrDefault(), cancellationToken)
                 .ConfigureAwait(false);

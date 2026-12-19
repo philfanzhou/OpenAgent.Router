@@ -44,11 +44,13 @@ internal static class RouterMeter
         "openagent_router_sse_duration_seconds",
         unit: "s");
 
-    public static void RecordRequest(string? action)
+    internal static string ChatAction(bool streaming) => streaming ? "stream" : "chat";
+
+    public static void RecordRequest(bool streaming)
     {
         RequestsTotal.Add(1, new TagList
         {
-            { ActionTag, NormalizeAction(action) }
+            { ActionTag, ChatAction(streaming) }
         });
     }
 

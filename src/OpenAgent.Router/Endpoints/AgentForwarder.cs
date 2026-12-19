@@ -34,7 +34,7 @@ internal sealed class AgentForwarder(
         string? sessionId,
         CancellationToken cancellationToken)
     {
-        string action = streaming ? "stream" : "chat";
+        string action = RouterMeter.ChatAction(streaming);
         long forwardingStarted = Stopwatch.GetTimestamp();
         IAgentUserContext userContext = context.RequestServices
             .GetRequiredService<IAgentUserContext>();
