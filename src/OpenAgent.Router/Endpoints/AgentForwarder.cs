@@ -46,7 +46,7 @@ internal sealed class AgentForwarder(
             tenantId,
             sessionId,
             cancellationToken).ConfigureAwait(false);
-        if (target == null)
+        if (target == null || healthTracker.IsChatQuarantined(target.DestinationPrefix))
         {
             RecordForwardOutcome(action, succeeded: false, streaming, forwardingStarted);
             await RouterProblem.WriteAsync(
@@ -105,10 +105,14 @@ internal sealed class AgentForwarder(
         {
             return;
         }
-        RecordForwardOutcome(action, succeeded, streaming, forwardingStarted);
+        bool served = succeeded && context.Response.StatusCode != StatusCodes.Status503ServiceUnavailable;
+        RecordForwardOutcome(action, served, streaming, forwardingStarted);
         if (succeeded)
         {
-            healthTracker.ReportSuccess(target.DestinationPrefix);
+            if (healthTracker.ReportChatResponse(target.DestinationPrefix, context.Response.StatusCode))
+            {
+                RouterLog.ChatEndpointQuarantined(logger, target.DestinationPrefix);
+            }
             return;
         }
 

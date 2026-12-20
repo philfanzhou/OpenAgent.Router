@@ -106,6 +106,11 @@ internal sealed class RouterReadyCheck : IHealthCheck
                 var target = await provider.ResolveForwardingAsync(ChatProtocol.ChatCompletions, null, null, cancellationToken)
                     .ConfigureAwait(false);
                 if (target == null) break;
+                if (_healthTracker.IsChatQuarantined(target.DestinationPrefix))
+                {
+                    checks[provider.Id] = UnavailableState;
+                    break;
+                }
                 if (await _probe.IsReadyAsync(target.DestinationPrefix, cancellationToken).ConfigureAwait(false))
                 {
                     _healthTracker.ReportSuccess(target.DestinationPrefix);

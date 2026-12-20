@@ -39,6 +39,8 @@ public sealed record RateLimitDecision(
 internal interface IEndpointHealthTracker
 {
     bool IsAvailable(string endpoint);
+    bool IsChatQuarantined(string endpoint);
+    bool ReportChatResponse(string endpoint, int statusCode);
     void ReportSuccess(string endpoint);
     void ReportFailure(string endpoint);
 }

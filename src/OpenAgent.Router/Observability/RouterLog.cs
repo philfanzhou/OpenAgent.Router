@@ -136,6 +136,9 @@ internal static partial class RouterLog
     [LoggerMessage(EventId = 3033, Level = LogLevel.Warning, Message = "Downstream endpoint quarantined after forwarding failure. Endpoint={Endpoint}")]
     public static partial void DownstreamQuarantined(ILogger logger, string endpoint);
 
+    [LoggerMessage(EventId = 3049, Level = LogLevel.Warning, Message = "Engine quarantined after consecutive HTTP 503 chat responses. Endpoint={Endpoint}")]
+    public static partial void ChatEndpointQuarantined(ILogger logger, string endpoint);
+
     [LoggerMessage(EventId = 3034, Level = LogLevel.Information, Message = "Readiness probe used fallback downstream. FailedEndpoint={FailedEndpoint}, FallbackEndpoint={FallbackEndpoint}")]
     public static partial void ReadinessFallbackSelected(ILogger logger, string failedEndpoint, string fallbackEndpoint);
 

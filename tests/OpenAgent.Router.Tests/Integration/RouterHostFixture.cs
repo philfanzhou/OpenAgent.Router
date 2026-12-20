@@ -78,6 +78,8 @@ public sealed class TestEngineHost(string responseName) : IAsyncDisposable
 
     public string Endpoint { get; private set; } = string.Empty;
 
+    public int ChatStatusCode { get; set; } = StatusCodes.Status200OK;
+    public bool Ready { get; set; } = true;
     public int ChatRequestCount => Volatile.Read(ref _chatRequestCount);
     public int DecisionCount => Volatile.Read(ref _decisionCount);
     public string? LastSessionId { get; private set; }
@@ -110,7 +112,7 @@ public sealed class TestEngineHost(string responseName) : IAsyncDisposable
         builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
         WebApplication application = builder.Build();
 
-        application.MapGet("/ready", () => Results.Ok());
+        application.MapGet("/ready", () => Results.StatusCode(Ready ? 200 : 503));
         application.MapGet("/v1/models", (HttpContext context) =>
         {
             LastAuthorization = context.Request.Headers.Authorization.FirstOrDefault();
@@ -139,6 +141,11 @@ public sealed class TestEngineHost(string responseName) : IAsyncDisposable
             application.MapPost(path, async context =>
             {
                 Interlocked.Increment(ref _chatRequestCount);
+                if (ChatStatusCode != StatusCodes.Status200OK)
+                {
+                    context.Response.StatusCode = ChatStatusCode;
+                    return;
+                }
                 LastUserId = context.Request.Headers["X-User-Id"].FirstOrDefault();
                 LastTenantId = context.Request.Headers["X-Tenant-Id"].FirstOrDefault();
                 LastAuthorization = context.Request.Headers.Authorization.FirstOrDefault();
