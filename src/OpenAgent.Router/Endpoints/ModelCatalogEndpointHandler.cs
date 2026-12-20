@@ -10,6 +10,9 @@ namespace OpenAgent.Router.Endpoints;
 /// </summary>
 internal static class ModelCatalogEndpointHandler
 {
+    private const string AutoModel = "auto";
+    private const string ModelObjectType = "model";
+
     internal static async Task<IResult> HandleAsync(
         IAgentCatalogService catalog,
         IAgentUserContext userContext,
@@ -23,8 +26,7 @@ internal static class ModelCatalogEndpointHandler
         }
         if (string.IsNullOrWhiteSpace(userContext.TenantId))
         {
-            return RouterProblem.Result(RouterProblem.From(new AgentRoutingException(
-                StatusCodes.Status400BadRequest, RouterErrorCodes.InvalidTenant, "Tenant ID is required"), context));
+            return RouterProblem.FromException(AgentRoutingException.TenantRequired(), context);
         }
 
         try
@@ -34,20 +36,20 @@ internal static class ModelCatalogEndpointHandler
                 cancellationToken).ConfigureAwait(false);
             // "type"/"display_name" and "owned_by"/"created" make the same object valid for both vendors' SDKs.
             var data = entries.Select(entry => Model(entry.Agent.AgentId, entry.Agent.Name, entry.Agent.Description, entry.ProviderId))
-                .Prepend(Model("auto", "auto", "Router selects the agent from the message", "router"));
+                .Prepend(Model(AutoModel, AutoModel, "Router selects the agent from the message", "router"));
             return TypedResults.Ok(new { @object = "list", data, has_more = false });
         }
         catch (AgentRoutingException exception)
         {
-            return RouterProblem.Result(RouterProblem.From(exception, context));
+            return RouterProblem.FromException(exception, context);
         }
     }
 
     private static object Model(string id, string name, string description, string owner) => new
     {
         id,
-        @object = "model",
-        type = "model",
+        @object = ModelObjectType,
+        type = ModelObjectType,
         display_name = name,
         description,
         created = 0,

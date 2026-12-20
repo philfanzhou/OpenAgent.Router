@@ -60,13 +60,13 @@ Router 会在 `Information` 级别记录 Provider 的请求方法、目标 URI�
 | `RouterSettings:ServiceDiscovery:ReadinessPath` | `/ready` | Engine 下游就绪端点 |
 | `RouterSettings:ServiceDiscovery:ReadinessTimeoutMs` | `2000` | 单次下游探测超时 |
 
+## Engine 连续返回 HTTP 503
+
+每个 Router 实例按 Engine 地址统计聊天响应。连续 503 达到 `RouterSettings:ServiceDiscovery:FailureThreshold`
+（HTTP 503 至少两次）后，Router 记录带地址和原因的警告，并从发现目录的可选目标中排除该实例。
+经过 `FailureQuarantineSeconds` 后，Router 请求该地址的 `ReadinessPath`。失败则继续隔离，
+成功才恢复分流。触发隔离的请求仍收到下游响应。固定地址在隔离期间也会暂停聊天转发。
+
 ## 验证
 
 Router 测试不依赖真实 Redis；限流失败/降级路径使用 mock，Engine readiness 使用进程内 TCP 测试下游验证。
-
-### Engine 连续返回 HTTP 503
-
-每个 Router 实例按 Engine 地址统计聊天响应。连续 503 达到 `ServiceDiscovery:FailureThreshold`
-（HTTP 503 至少两次）后，Router 记录带地址和原因的警告，并从发现目录的可选目标中排除该实例。
-经过 `FailureQuarantineSeconds` 后，Router 请求该地址的 `ReadinessPath`；失败则继续隔离，
-成功才恢复分流。触发隔离的请求仍收到下游响应。

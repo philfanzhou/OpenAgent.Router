@@ -25,6 +25,21 @@ public class EndpointHealthTrackerTests
     }
 
     [Fact]
+    public void DefaultThreshold_RequiresTwo503ResponsesAndKeepsTransportFailuresSeparate()
+    {
+        var tracker = new EndpointHealthTracker(1, TimeSpan.FromSeconds(30), TimeProvider.System);
+        const string endpoint = "http://engine";
+        tracker.ReportFailure(endpoint);
+        Assert.False(tracker.IsAvailable(endpoint));
+        Assert.False(tracker.IsChatQuarantined(endpoint));
+        tracker.ReportSuccess(endpoint);
+        Assert.False(tracker.ReportChatResponse(endpoint, 503));
+        Assert.True(tracker.IsAvailable(endpoint));
+        Assert.True(tracker.ReportChatResponse(endpoint, 503));
+        Assert.True(tracker.IsChatQuarantined(endpoint));
+    }
+
+    [Fact]
     public async Task Consecutive503s_ExcludeOnlyFailedEngineUntilSuccessfulProbe()
     {
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);

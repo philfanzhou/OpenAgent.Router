@@ -412,6 +412,29 @@ public sealed class RouterHostIntegrationTests : IClassFixture<RouterHostFixture
     }
 
     [Fact]
+    public async Task FixedEndpoint_DoesNotResumeFromAnOrdinaryReadinessRequest()
+    {
+        await using var engine = new TestEngineHost("fixed") { ChatStatusCode = 503 };
+        await engine.StartAsync();
+        using var factory = _fixture.CreateFactory(engineEndpoint: engine.Endpoint);
+        using var client = factory.CreateClient();
+
+        for (int i = 0; i < 2; i++)
+        {
+            using var response = await client.SendAsync(CreateChatRequest($"start {i}"));
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        }
+        Assert.Equal(2, engine.ChatRequestCount);
+
+        engine.ChatStatusCode = 200;
+        using var ready = await client.GetAsync("/ready");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, ready.StatusCode);
+        using var blocked = await client.SendAsync(CreateChatRequest("another conversation"));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, blocked.StatusCode);
+        Assert.Equal(2, engine.ChatRequestCount);
+    }
+
+    [Fact]
     public async Task CompletedHttp503ResponsesRouteNewConversationsToHealthyEngineUntilReady()
     {
         await using var a = new TestEngineHost("A") { ChatStatusCode = 503, Ready = false };

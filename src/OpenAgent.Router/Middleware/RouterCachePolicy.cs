@@ -4,11 +4,28 @@ namespace OpenAgent.Router.Middleware;
 
 internal static class RouterCachePolicy
 {
+    private const string EventStreamContentType = "text/event-stream";
+    private const string NewLineDelimitedJsonContentType = "application/x-ndjson";
+    private const string JsonContentType = "application/json";
+    private const string NoStoreDirective = "no-store";
+    private const string NoCacheDirective = "no-cache";
+    private const string PublicDirective = "public";
+    private const string PrivateDirective = "private";
+    private const string VaryAuthorization = "authorization";
+    private const string VaryCookie = "cookie";
+    private const string VaryUserId = "x-user-id";
+    private const string VaryConversationId = "x-conversation-id";
+    internal const string ConversationHeader = "X-Conversation-Id";
+    private const string StreamProperty = "stream";
+    private const string FileIdsProperty = "fileIds";
+    private const string ContextProperty = "context";
+    private const string AgentIdProperty = "agentId";
+
     /// <summary>The standard chat protocols ask for a stream with <c>"stream": true</c> in the body.</summary>
     internal static bool IsStreamingRequest(HttpRequest request, RequestBodySnapshot snapshot)
     {
         if (request.Headers.Accept.Any(value =>
-            value?.Contains("text/event-stream", StringComparison.OrdinalIgnoreCase) == true))
+            value?.Contains(EventStreamContentType, StringComparison.OrdinalIgnoreCase) == true))
         {
             return true;
         }
@@ -16,7 +33,7 @@ internal static class RouterCachePolicy
         {
             using JsonDocument document = JsonDocument.Parse(snapshot.CanonicalBody);
             return document.RootElement.ValueKind == JsonValueKind.Object
-                && document.RootElement.TryGetProperty("stream", out JsonElement stream)
+                && document.RootElement.TryGetProperty(StreamProperty, out JsonElement stream)
                 && stream.ValueKind == JsonValueKind.True;
         }
         catch (JsonException)
@@ -28,10 +45,10 @@ internal static class RouterCachePolicy
     internal static bool IsStreamingContentType(string? contentType)
     {
         return contentType?.StartsWith(
-            "text/event-stream",
+            EventStreamContentType,
             StringComparison.OrdinalIgnoreCase) == true
             || contentType?.StartsWith(
-                "application/x-ndjson",
+                NewLineDelimitedJsonContentType,
                 StringComparison.OrdinalIgnoreCase) == true;
     }
 
@@ -43,9 +60,9 @@ internal static class RouterCachePolicy
     {
         if (snapshot.IsOversized
             || snapshot.Digest.Length == 0
-            || request.Headers["X-Conversation-Id"].Count > 0
-            || HasDirective(request.Headers.CacheControl, "no-store")
-            || HasDirective(request.Headers.CacheControl, "no-cache"))
+            || request.Headers[ConversationHeader].Count > 0
+            || HasDirective(request.Headers.CacheControl, NoStoreDirective)
+            || HasDirective(request.Headers.CacheControl, NoCacheDirective))
         {
             return false;
         }
@@ -57,14 +74,14 @@ internal static class RouterCachePolicy
             return false;
         }
 
-        if (root.TryGetProperty("fileIds", out JsonElement fileIds)
+        if (root.TryGetProperty(FileIdsProperty, out JsonElement fileIds)
             && fileIds.ValueKind == JsonValueKind.Array
             && fileIds.GetArrayLength() > 0)
         {
             return false;
         }
 
-        if (!root.TryGetProperty("context", out JsonElement context)
+        if (!root.TryGetProperty(ContextProperty, out JsonElement context)
             || context.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
         {
             return true;
@@ -77,7 +94,7 @@ internal static class RouterCachePolicy
 
         foreach (JsonProperty property in context.EnumerateObject())
         {
-            if (!property.Name.Equals("agentId", StringComparison.OrdinalIgnoreCase))
+            if (!property.Name.Equals(AgentIdProperty, StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
@@ -91,22 +108,22 @@ internal static class RouterCachePolicy
         if (!IsSuccessful(response.StatusCode)
             || IsStreamingContentType(response.ContentType)
             || response.ContentType?.StartsWith(
-                "application/json",
+                JsonContentType,
                 StringComparison.OrdinalIgnoreCase) != true
             || response.Headers.SetCookie.Count > 0
-            || !HasDirective(response.Headers.CacheControl, "public")
-            || HasDirective(response.Headers.CacheControl, "private")
-            || HasDirective(response.Headers.CacheControl, "no-store")
-            || HasDirective(response.Headers.CacheControl, "no-cache"))
+            || !HasDirective(response.Headers.CacheControl, PublicDirective)
+            || HasDirective(response.Headers.CacheControl, PrivateDirective)
+            || HasDirective(response.Headers.CacheControl, NoStoreDirective)
+            || HasDirective(response.Headers.CacheControl, NoCacheDirective))
         {
             return false;
         }
 
         string vary = response.Headers.Vary.ToString();
-        return !vary.Contains("authorization", StringComparison.OrdinalIgnoreCase)
-            && !vary.Contains("cookie", StringComparison.OrdinalIgnoreCase)
-            && !vary.Contains("x-user-id", StringComparison.OrdinalIgnoreCase)
-            && !vary.Contains("x-conversation-id", StringComparison.OrdinalIgnoreCase);
+        return !vary.Contains(VaryAuthorization, StringComparison.OrdinalIgnoreCase)
+            && !vary.Contains(VaryCookie, StringComparison.OrdinalIgnoreCase)
+            && !vary.Contains(VaryUserId, StringComparison.OrdinalIgnoreCase)
+            && !vary.Contains(VaryConversationId, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool HasDirective(string? values, string directive)

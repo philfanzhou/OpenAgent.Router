@@ -4,6 +4,13 @@ namespace OpenAgent.Router.Routing;
 
 internal sealed class EndpointHealthTracker : IEndpointHealthTracker
 {
+    private const string FailureThresholdConfigPath = "RouterSettings:ServiceDiscovery:FailureThreshold";
+    private const string FailureQuarantineConfigPath = "RouterSettings:ServiceDiscovery:FailureQuarantineSeconds";
+    private const int DefaultFailureThreshold = 1;
+    private const int MinFailureThreshold = 1;
+    private const int DefaultFailureQuarantineSeconds = 30;
+    private const int MinFailureQuarantineSeconds = 1;
+
     private readonly ConcurrentDictionary<string, FailureState> _failures = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HttpFailureState> _httpFailures = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _httpLock = new();
@@ -13,9 +20,12 @@ internal sealed class EndpointHealthTracker : IEndpointHealthTracker
 
     public EndpointHealthTracker(IConfiguration configuration)
         : this(
-            Math.Max(configuration.GetValue("RouterSettings:ServiceDiscovery:FailureThreshold", 1), 1),
+            Math.Max(
+                configuration.GetValue(FailureThresholdConfigPath, DefaultFailureThreshold),
+                MinFailureThreshold),
             TimeSpan.FromSeconds(Math.Max(
-                configuration.GetValue("RouterSettings:ServiceDiscovery:FailureQuarantineSeconds", 30), 1)),
+                configuration.GetValue(FailureQuarantineConfigPath, DefaultFailureQuarantineSeconds),
+                MinFailureQuarantineSeconds)),
             TimeProvider.System)
     {
     }
@@ -30,13 +40,17 @@ internal sealed class EndpointHealthTracker : IEndpointHealthTracker
         _timeProvider = timeProvider;
     }
 
-    public bool IsAvailable(string endpoint)
+    public bool IsChatQuarantined(string endpoint)
     {
         lock (_httpLock)
         {
-            if (_httpFailures.TryGetValue(endpoint, out var http) && http.ProbeAfter.HasValue)
-                return false;
+            return _httpFailures.TryGetValue(endpoint, out var http) && http.ProbeAfter.HasValue;
         }
+    }
+
+    public bool IsAvailable(string endpoint)
+    {
+        if (IsChatQuarantined(endpoint)) return false;
         if (!_failures.TryGetValue(endpoint, out FailureState? state))
         {
             return true;
@@ -64,10 +78,11 @@ internal sealed class EndpointHealthTracker : IEndpointHealthTracker
         {
             _httpFailures.TryGetValue(endpoint, out var previous);
             if (previous?.ProbeAfter != null) return false;
+            // A complete HTTP exchange ends the transport failure streak even for a 503.
+            ReportSuccess(endpoint);
             if (statusCode != StatusCodes.Status503ServiceUnavailable)
             {
                 _httpFailures.Remove(endpoint);
-                ReportSuccess(endpoint);
                 return false;
             }
 
@@ -83,7 +98,8 @@ internal sealed class EndpointHealthTracker : IEndpointHealthTracker
         string[] due;
         lock (_httpLock)
         {
-            due = _httpFailures.Where(entry => entry.Value.ProbeAfter <= _timeProvider.GetUtcNow())
+            DateTimeOffset now = _timeProvider.GetUtcNow();
+            due = _httpFailures.Where(entry => entry.Value.ProbeAfter <= now)
                 .Select(entry => entry.Key).ToArray();
         }
         foreach (string endpoint in due)

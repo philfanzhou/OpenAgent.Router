@@ -100,6 +100,5 @@ internal sealed class ConversationProviderResolver(
     private static string RequireTenantId(AgentProviderRequestContext context) =>
         !string.IsNullOrWhiteSpace(context.UserContext.TenantId)
             ? context.UserContext.TenantId
-            : throw new AgentRoutingException(StatusCodes.Status400BadRequest,
-                RouterErrorCodes.InvalidTenant, "Tenant ID is required");
+            : throw AgentRoutingException.TenantRequired();
 }
