@@ -10,6 +10,8 @@ namespace OpenAgent.Router;
 
 public static class RouterServiceCollectionExtensions
 {
+    private const int DecisionModelConnectTimeoutSeconds = 5;
+
     public static IServiceCollection AddRouterRuntime(
         this IServiceCollection services,
         IConfiguration configuration)
@@ -34,7 +36,7 @@ public static class RouterServiceCollectionExtensions
             .ValidateOnStart();
         services.AddHttpClient(IntentAgentSelector.ClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(() => HttpClientSecurity.CreateSocketsHttpHandler(
-                configuration, TimeSpan.FromSeconds(5)));
+                configuration, TimeSpan.FromSeconds(DecisionModelConnectTimeoutSeconds)));
         services.AddOptions<AgentProviderOptions>()
             .Bind(configuration.GetSection(AgentProviderOptions.SectionName))
             .Validate(AgentProviderOptions.IsValid, "Agent provider configuration is invalid")

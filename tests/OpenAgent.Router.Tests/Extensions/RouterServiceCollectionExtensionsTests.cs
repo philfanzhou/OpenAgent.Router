@@ -46,8 +46,8 @@ public class RouterServiceCollectionExtensionsTests
 
         Assert.Equal("self-engine", providers.DefaultProviderId);
         Assert.Equal("OpenAgentEngine", Assert.Single(providers.Providers).Type);
-        Assert.Equal("self-engine", intent.ProviderId);
-        Assert.Equal("intent-router", intent.AgentId);
+        Assert.Equal("general", intent.FallbackAgentId);
+        Assert.Equal(0.75, intent.MinimumConfidence);
     }
 
     [Fact]
@@ -126,8 +126,8 @@ public class RouterServiceCollectionExtensionsTests
     internal static Dictionary<string, string?> CreateValidSettings() => new()
     {
         ["RouterSettings:IntentRecognition:Enabled"] = "true",
-        ["RouterSettings:IntentRecognition:ProviderId"] = "self-engine",
-        ["RouterSettings:IntentRecognition:AgentId"] = "intent-router",
+        ["RouterSettings:IntentRecognition:FallbackAgentId"] = "general",
+        ["RouterSettings:IntentRecognition:MinimumConfidence"] = "0.75",
         ["RouterSettings:AgentProviders:DefaultProviderId"] = "self-engine",
         ["RouterSettings:AgentProviders:Providers:0:Id"] = "self-engine",
         ["RouterSettings:AgentProviders:Providers:0:Type"] = "OpenAgentEngine",

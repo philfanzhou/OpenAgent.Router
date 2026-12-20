@@ -1,8 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
-using Moq;
 using OpenAgent.Contracts.Security;
 using OpenAgent.Router.Security;
 using Xunit;
@@ -12,11 +10,10 @@ namespace OpenAgent.Router.Tests.Security;
 public class JwtUserContextMiddlewareTests
 {
     [Fact]
-    public async Task InvokeAsync_ProductionHeaderWithoutTenantClaim_ThrowsTenantNotFound()
+    public async Task InvokeAsync_HeaderWithoutTenantClaim_ThrowsTenantNotFound()
     {
         bool called = false;
         JwtUserContextMiddleware middleware = CreateMiddleware(
-            Environments.Production,
             _ =>
             {
                 called = true;
@@ -38,7 +35,6 @@ public class JwtUserContextMiddlewareTests
     {
         bool called = false;
         JwtUserContextMiddleware middleware = CreateMiddleware(
-            Environments.Production,
             _ =>
             {
                 called = true;
@@ -51,28 +47,14 @@ public class JwtUserContextMiddlewareTests
 
         Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
         Assert.True(called);
-    }
-
-    [Fact]
-    public async Task InvokeAsync_DevelopmentHeaderWithoutClaim_ThrowsTenantNotFound()
-    {
-        JwtUserContextMiddleware middleware = CreateMiddleware(
-            Environments.Development,
-            _ => Task.CompletedTask);
-        DefaultHttpContext context = CreateContext();
-        context.Request.Headers["X-Tenant-Id"] = "development-tenant";
-
-        var exception = await Assert.ThrowsAsync<AgentException>(
-            () => middleware.InvokeAsync(context));
-
-        Assert.Equal(OpenAgent.Contracts.Requests.AgentErrorCode.TenantNotFound, exception.ErrorCode);
+        AgentUserContext user = Assert.IsType<AgentUserContext>(context.Items[JwtUserContextMiddleware.UserContextItemKey]);
+        Assert.Equal("trusted-tenant", user.TenantId);
     }
 
     [Fact]
     public async Task InvokeAsync_AuthenticatedClaims_PopulatesIdentityProfile()
     {
         JwtUserContextMiddleware middleware = CreateMiddleware(
-            Environments.Production,
             _ => Task.CompletedTask);
         DefaultHttpContext context = CreateContext("trusted-tenant");
         context.User = new ClaimsPrincipal(new ClaimsIdentity(
@@ -85,23 +67,26 @@ public class JwtUserContextMiddlewareTests
 
         await middleware.InvokeAsync(context);
 
-        AgentUserContext user = Assert.IsType<AgentUserContext>(context.Items["AgentUserContext"]);
+        AgentUserContext user = Assert.IsType<AgentUserContext>(context.Items[JwtUserContextMiddleware.UserContextItemKey]);
         Assert.Equal("keycloak-user-id", user.UserId);
         Assert.Equal("alice", user.Username);
         Assert.Equal("alice@example.com", user.Email);
     }
 
-    private static JwtUserContextMiddleware CreateMiddleware(
-        string environmentName,
-        RequestDelegate next)
+    [Fact]
+    public async Task InvokeAsync_ConflictingTenantClaims_ThrowsTenantMismatch()
     {
-        var environment = new Mock<IHostEnvironment>();
-        environment.SetupGet(item => item.EnvironmentName).Returns(environmentName);
-        return new JwtUserContextMiddleware(
-            next,
-            NullLogger<JwtUserContextMiddleware>.Instance,
-            environment.Object);
+        JwtUserContextMiddleware middleware = CreateMiddleware(_ => Task.CompletedTask);
+        DefaultHttpContext context = CreateContext("tenant-a");
+        context.User.AddIdentity(new ClaimsIdentity([new Claim("tid", "tenant-b")], "Test"));
+
+        AgentException exception = await Assert.ThrowsAsync<AgentException>(() => middleware.InvokeAsync(context));
+
+        Assert.Equal(OpenAgent.Contracts.Requests.AgentErrorCode.TenantMismatch, exception.ErrorCode);
     }
+
+    private static JwtUserContextMiddleware CreateMiddleware(RequestDelegate next) =>
+        new(next, NullLogger<JwtUserContextMiddleware>.Instance);
 
     private static DefaultHttpContext CreateContext(string? tenantId = null)
     {

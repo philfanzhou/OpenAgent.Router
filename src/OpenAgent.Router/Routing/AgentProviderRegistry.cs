@@ -28,27 +28,7 @@ internal sealed class AgentProviderRegistry : IAgentProviderRegistry, IDisposabl
         Dictionary<string, IAgentProvider> providers = new(StringComparer.OrdinalIgnoreCase);
         foreach (AgentProviderDefinition definition in options.Value.Providers)
         {
-            if (!factoriesByType.TryGetValue(definition.Type, out IAgentProviderFactory? factory))
-            {
-                throw new InvalidOperationException(
-                    $"Agent provider type '{definition.Type}' is not registered.");
-            }
-
-            if (!settingsById.TryGetValue(definition.Id, out IConfigurationSection? settings))
-            {
-                throw new InvalidOperationException(
-                    $"Agent provider '{definition.Id}' has no configuration section.");
-            }
-
-            IAgentProvider provider = factory.Create(
-                definition.Id,
-                settings);
-            if (!string.Equals(provider.Id, definition.Id, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException(
-                    $"Agent provider '{definition.Id}' returned a different provider ID.");
-            }
-
+            IAgentProvider provider = CreateProvider(definition, factoriesByType, settingsById);
             providers.Add(definition.Id, provider);
         }
 
@@ -70,5 +50,38 @@ internal sealed class AgentProviderRegistry : IAgentProviderRegistry, IDisposabl
         {
             provider.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Creates the provider for one configured definition and rejects unknown provider types,
+    /// missing per-provider settings sections and providers that report a different ID.
+    /// </summary>
+    private static IAgentProvider CreateProvider(
+        AgentProviderDefinition definition,
+        IReadOnlyDictionary<string, IAgentProviderFactory> factoriesByType,
+        IReadOnlyDictionary<string, IConfigurationSection> settingsById)
+    {
+        if (!factoriesByType.TryGetValue(definition.Type, out IAgentProviderFactory? factory))
+        {
+            throw new InvalidOperationException(
+                $"Agent provider type '{definition.Type}' is not registered.");
+        }
+
+        if (!settingsById.TryGetValue(definition.Id, out IConfigurationSection? settings))
+        {
+            throw new InvalidOperationException(
+                $"Agent provider '{definition.Id}' has no configuration section.");
+        }
+
+        IAgentProvider provider = factory.Create(
+            definition.Id,
+            settings);
+        if (!string.Equals(provider.Id, definition.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"Agent provider '{definition.Id}' returned a different provider ID.");
+        }
+
+        return provider;
     }
 }

@@ -4,11 +4,16 @@ namespace OpenAgent.Router.Middleware;
 
 internal static class RouterCachePolicy
 {
+    private const string EventStreamContentType = "text/event-stream";
+    private const string NewLineDelimitedJsonContentType = "application/x-ndjson";
+    internal const string ConversationHeader = "X-Conversation-Id";
+    private const string StreamProperty = "stream";
+
     /// <summary>The standard chat protocols ask for a stream with <c>"stream": true</c> in the body.</summary>
     internal static bool IsStreamingRequest(HttpRequest request, RequestBodySnapshot snapshot)
     {
         if (request.Headers.Accept.Any(value =>
-            value?.Contains("text/event-stream", StringComparison.OrdinalIgnoreCase) == true))
+            value?.Contains(EventStreamContentType, StringComparison.OrdinalIgnoreCase) == true))
         {
             return true;
         }
@@ -16,7 +21,7 @@ internal static class RouterCachePolicy
         {
             using JsonDocument document = JsonDocument.Parse(snapshot.CanonicalBody);
             return document.RootElement.ValueKind == JsonValueKind.Object
-                && document.RootElement.TryGetProperty("stream", out JsonElement stream)
+                && document.RootElement.TryGetProperty(StreamProperty, out JsonElement stream)
                 && stream.ValueKind == JsonValueKind.True;
         }
         catch (JsonException)
@@ -28,10 +33,10 @@ internal static class RouterCachePolicy
     internal static bool IsStreamingContentType(string? contentType)
     {
         return contentType?.StartsWith(
-            "text/event-stream",
+            EventStreamContentType,
             StringComparison.OrdinalIgnoreCase) == true
             || contentType?.StartsWith(
-                "application/x-ndjson",
+                NewLineDelimitedJsonContentType,
                 StringComparison.OrdinalIgnoreCase) == true;
     }
 

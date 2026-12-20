@@ -1,11 +1,8 @@
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using OpenAgent.Contracts.Security;
 using OpenAgent.Router.Hosting.Authentication;
-using OpenAgent.Router.Hosting.Security;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
@@ -103,17 +100,10 @@ public static class ServiceCollectionExtensions
         }
 
         services.AddHttpContextAccessor();
-        services.AddScoped<ICurrentUserContext, HttpCurrentUserContext>();
         services.ConfigureHttpClientDefaults(builder =>
         {
             builder.ConfigurePrimaryHttpMessageHandler(() =>
                 HttpClientSecurity.CreateHttpClientHandler(configuration));
-        });
-        services.AddHttpClient("AgentLogin", client =>
-        {
-            client.Timeout = TimeSpan.FromSeconds(30);
-            client.DefaultRequestHeaders.Accept.Add(
-                new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json"));
         });
         if (options.EnableHealthChecks)
         {
