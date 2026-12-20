@@ -15,6 +15,7 @@ internal sealed class EngineApiKeyIdentityResolver(
     ILogger<EngineApiKeyIdentityResolver> logger)
     : IThirdPartyApiKeyIdentityResolver
 {
+    internal const string ClientName = "ThirdPartyApiKeyEngine";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<ThirdPartyApiKeyIdentity?> ResolveAsync(
@@ -36,7 +37,7 @@ internal sealed class EngineApiKeyIdentityResolver(
         try
         {
             using HttpResponseMessage response = await httpClientFactory
-                .CreateClient("ThirdPartyApiKeyEngine")
+                .CreateClient(ClientName)
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)

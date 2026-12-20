@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
@@ -10,10 +11,47 @@ using Xunit;
 
 namespace OpenAgent.Router.Tests.Endpoints;
 
+[Collection("Router metrics")]
 public class ChatEndpointHandlerTests
 {
     private const string Body =
         "{\"model\":\"auto\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"refund my order\"}]}";
+
+    [Theory]
+    [InlineData(ChatProtocol.ChatCompletions, Body, "stream")]
+    [InlineData(ChatProtocol.Responses, "{\"input\":\"hello\"}", "chat")]
+    [InlineData(ChatProtocol.Messages, "{\"stream\":false,\"messages\":[]}", "chat")]
+    [InlineData(ChatProtocol.Messages, "invalid", null)]
+    public async Task HandleAsync_CountsParsedRequestsOnceEvenWhenNoAgentIsAvailable(
+        ChatProtocol protocol, string body, string? expectedAction)
+    {
+        List<string> actions = [];
+        using MeterListener listener = new();
+        listener.InstrumentPublished = (instrument, current) =>
+        {
+            if (instrument.Meter.Name == RouterMeter.MeterName && instrument.Name == "openagent_router_requests_total")
+            {
+                current.EnableMeasurementEvents(instrument);
+            }
+        };
+        listener.SetMeasurementEventCallback<long>((_, value, tags, _) =>
+        {
+            Assert.Equal(1, value);
+            actions.Add(Assert.IsType<string>(tags.ToArray().Single(tag => tag.Key == "action").Value));
+        });
+        listener.Start();
+
+        await HandleAsync(protocol, CreateContext(body), new StubSelection(null), new RecordingForwarder(), Authenticated);
+
+        if (expectedAction == null)
+        {
+            Assert.Empty(actions);
+        }
+        else
+        {
+            Assert.Equal(expectedAction, Assert.Single(actions));
+        }
+    }
 
     [Fact]
     public async Task AnonymousRequest_ReturnsUnauthorizedWithoutForwarding()

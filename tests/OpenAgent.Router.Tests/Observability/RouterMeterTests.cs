@@ -36,9 +36,9 @@ public class RouterMeterTests
         });
         listener.Start();
 
-        RouterMeter.RecordRequest("STREAM");
-        RouterMeter.RecordRequest("stream");
-        RouterMeter.RecordForward("stream", succeeded: true);
+        RouterMeter.RecordRequest(streaming: true);
+        RouterMeter.RecordRequest(streaming: false);
+        RouterMeter.RecordForward("STREAM", succeeded: true);
         RouterMeter.RecordForward("stream", succeeded: false);
         RouterMeter.RecordSseCompletion("stream", TimeSpan.FromSeconds(2), succeeded: true);
         RouterMeter.RecordForwardingFailure("", "RequestTimedOut");
@@ -55,7 +55,7 @@ public class RouterMeterTests
         RouterMeter.RecordAclDenial();
         RouterMeter.RecordCacheHit("Query");
 
-        Assert.Equal(2, measurements
+        Assert.Equal(1, measurements
             .Where(measurement => measurement.Name == "openagent_router_requests_total"
                 && Equals(measurement.Tags["action"], "stream"))
             .Sum(measurement => measurement.Value));

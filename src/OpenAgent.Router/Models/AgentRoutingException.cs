@@ -10,4 +10,9 @@ internal sealed class AgentRoutingException(
     internal string Code { get; } = code;
 
     internal string Title { get; } = title;
+
+    internal static AgentRoutingException TenantRequired() => new(
+        StatusCodes.Status400BadRequest,
+        RouterErrorCodes.InvalidTenant,
+        "Tenant ID is required");
 }

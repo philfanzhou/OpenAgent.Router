@@ -11,6 +11,16 @@ internal static class RouterMeter
 {
     public const string MeterName = "OpenAgent.Router";
 
+    private const string ActionTag = "action";
+    private const string OutcomeTag = "outcome";
+    private const string SourceTag = "source";
+    private const string CacheTag = "cache";
+    private const string IntentTag = "intent";
+    private const string ReasonTag = "reason";
+    private const string ForwarderErrorTag = "forwarder_error";
+    private const string DegradedTag = "degraded";
+    private const string OtherValue = "other";
+
     private static readonly Meter Meter = new(MeterName, "1.0.0");
 
     /// <summary>转发失败总数，按 action/forwarder_error 分组</summary>
@@ -34,30 +44,24 @@ internal static class RouterMeter
         "openagent_router_sse_duration_seconds",
         unit: "s");
 
-    public static void RecordRequest(string? action)
+    internal static string ChatAction(bool streaming) => streaming ? "stream" : "chat";
+
+    public static void RecordRequest(bool streaming)
     {
         RequestsTotal.Add(1, new TagList
         {
-            { "action", NormalizeAction(action) }
+            { ActionTag, ChatAction(streaming) }
         });
     }
 
     public static void RecordForward(string? action, bool succeeded)
     {
-        ForwardsTotal.Add(1, new TagList
-        {
-            { "action", NormalizeAction(action) },
-            { "outcome", succeeded ? "success" : "failure" }
-        });
+        ForwardsTotal.Add(1, OutcomeTags(action, succeeded));
     }
 
     public static void RecordSseCompletion(string? action, TimeSpan duration, bool succeeded)
     {
-        SseDuration.Record(duration.TotalSeconds, new TagList
-        {
-            { "action", NormalizeAction(action) },
-            { "outcome", succeeded ? "success" : "failure" }
-        });
+        SseDuration.Record(duration.TotalSeconds, OutcomeTags(action, succeeded));
     }
 
     /// <summary>
@@ -67,23 +71,23 @@ internal static class RouterMeter
     {
         ForwardingFailuresTotal.Add(1, new TagList
         {
-            { "action", Normalize(action) },
-            { "forwarder_error", Normalize(forwarderError) }
+            { ActionTag, Normalize(action) },
+            { ForwarderErrorTag, Normalize(forwarderError) }
         });
     }
 
     public static void RecordDiscoveryRefresh(string outcome, int engineCount)
     {
-        DiscoveryRefreshTotal.Add(1, new TagList { { "outcome", Normalize(outcome) } });
-        DiscoveryEngineCount.Record(engineCount, new TagList { { "outcome", Normalize(outcome) } });
+        DiscoveryRefreshTotal.Add(1, new TagList { { OutcomeTag, Normalize(outcome) } });
+        DiscoveryEngineCount.Record(engineCount, new TagList { { OutcomeTag, Normalize(outcome) } });
     }
 
     public static void RecordDiscoverySelection(string intent, string source)
     {
         DiscoverySelectionsTotal.Add(1, new TagList
         {
-            { "intent", NormalizeIntent(intent) },
-            { "source", NormalizeDiscoverySource(source) }
+            { IntentTag, NormalizeIntent(intent) },
+            { SourceTag, NormalizeDiscoverySource(source) }
         });
     }
 
@@ -91,35 +95,41 @@ internal static class RouterMeter
     {
         RateLimitDecisionsTotal.Add(1, new TagList
         {
-            { "outcome", decision.IsAllowed ? "allowed" : "denied" },
-            { "source", Normalize(decision.Source) },
-            { "degraded", decision.IsDegraded }
+            { OutcomeTag, decision.IsAllowed ? "allowed" : "denied" },
+            { SourceTag, Normalize(decision.Source) },
+            { DegradedTag, decision.IsDegraded }
         });
     }
 
     public static void RecordDownstreamProbe(string outcome)
     {
-        DownstreamProbesTotal.Add(1, new TagList { { "outcome", Normalize(outcome) } });
+        DownstreamProbesTotal.Add(1, new TagList { { OutcomeTag, Normalize(outcome) } });
     }
 
     public static void RecordProviderSelection(string source)
     {
         ProviderSelectionsTotal.Add(1, new TagList
         {
-            { "source", NormalizeSelectionSource(source) }
+            { SourceTag, NormalizeSelectionSource(source) }
         });
     }
 
     public static void RecordAclDenial() =>
-        AclDenialsTotal.Add(1, new TagList { { "reason", "agent_acl" } });
+        AclDenialsTotal.Add(1, new TagList { { ReasonTag, "agent_acl" } });
 
     public static void RecordCacheHit(string cache)
     {
         CacheHitsTotal.Add(1, new TagList
         {
-            { "cache", NormalizeCache(cache) }
+            { CacheTag, NormalizeCache(cache) }
         });
     }
+
+    private static TagList OutcomeTags(string? action, bool succeeded) => new()
+    {
+        { ActionTag, NormalizeAction(action) },
+        { OutcomeTag, succeeded ? "success" : "failure" }
+    };
 
     private static string Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value)
@@ -135,7 +145,7 @@ internal static class RouterMeter
         "trivial" => "trivial",
         "fallback" => "fallback",
         "unavailable" => "unavailable",
-        _ => "other"
+        _ => OtherValue
     };
 
     private static string NormalizeDiscoverySource(string? value) => value?.Trim().ToLowerInvariant() switch
@@ -143,7 +153,7 @@ internal static class RouterMeter
         "dynamic" => "dynamic",
         "static_fallback" => "static_fallback",
         "error" => "error",
-        _ => "other"
+        _ => OtherValue
     };
 
     private static string NormalizeAction(string? value) => value?.Trim().ToLowerInvariant() switch
@@ -152,21 +162,21 @@ internal static class RouterMeter
         "chat" => "chat",
         "stream" => "stream",
         "sse" => "sse",
-        _ => "other"
+        _ => OtherValue
     };
 
     private static string NormalizeIntent(string? value) => value?.Trim().ToLowerInvariant() switch
     {
         "chat" => "chat",
         "workflow" => "workflow",
-        _ => "other"
+        _ => OtherValue
     };
 
     private static string NormalizeCache(string value) => value.Trim().ToLowerInvariant() switch
     {
         "idempotency" => "idempotency",
         "query" => "query",
-        _ => "other"
+        _ => OtherValue
     };
 
 }

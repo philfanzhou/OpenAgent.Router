@@ -8,7 +8,14 @@ namespace OpenAgent.Router.Endpoints;
 /// </summary>
 internal static class OpenAiError
 {
-    internal static bool AppliesTo(PathString path) => path.StartsWithSegments("/v1");
+    private const string V1PathPrefix = "/v1";
+    private const string AuthenticationErrorType = "authentication_error";
+    private const string PermissionErrorType = "permission_error";
+    private const string RateLimitErrorType = "rate_limit_error";
+    private const string ServerErrorType = "server_error";
+    private const string InvalidRequestErrorType = "invalid_request_error";
+
+    internal static bool AppliesTo(PathString path) => path.StartsWithSegments(V1PathPrefix);
 
     internal static object From(ProblemDetails problem)
     {
@@ -28,17 +35,17 @@ internal static class OpenAiError
 
     internal static string TypeOf(int status) => status switch
     {
-        StatusCodes.Status401Unauthorized => "authentication_error",
-        StatusCodes.Status403Forbidden => "permission_error",
-        StatusCodes.Status429TooManyRequests => "rate_limit_error",
-        >= 500 => "server_error",
-        _ => "invalid_request_error"
+        StatusCodes.Status401Unauthorized => AuthenticationErrorType,
+        StatusCodes.Status403Forbidden => PermissionErrorType,
+        StatusCodes.Status429TooManyRequests => RateLimitErrorType,
+        >= StatusCodes.Status500InternalServerError => ServerErrorType,
+        _ => InvalidRequestErrorType
     };
 
     /// <summary>The last segment of the problem type URI in snake_case, e.g. <c>conversation_not_found</c>.</summary>
     internal static string CodeOf(ProblemDetails problem)
     {
         string segment = (problem.Type ?? string.Empty).TrimEnd('/').Split('/').LastOrDefault() ?? string.Empty;
-        return segment.Length > 0 ? segment.Replace('-', '_') : TypeOf(problem.Status ?? 500);
+        return segment.Length > 0 ? segment.Replace('-', '_') : TypeOf(problem.Status ?? StatusCodes.Status500InternalServerError);
     }
 }

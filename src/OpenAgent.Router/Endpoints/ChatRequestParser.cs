@@ -17,6 +17,17 @@ internal sealed record ChatRequestInfo(
 /// <summary>Reads the routing-relevant fields of the three standard chat request bodies.</summary>
 internal static class ChatRequestParser
 {
+    private const string UserRole = "user";
+    private const string AssistantRole = "assistant";
+    private const string InputProperty = "input";
+    private const string MessagesProperty = "messages";
+    private const string ModelProperty = "model";
+    private const string StreamProperty = "stream";
+    private const string PreviousResponseIdProperty = "previous_response_id";
+    private const string RoleProperty = "role";
+    private const string ContentProperty = "content";
+    private const string TextProperty = "text";
+
     internal static ChatRequestInfo Parse(ChatProtocol protocol, byte[] body)
     {
         JsonObject root;
@@ -35,22 +46,22 @@ internal static class ChatRequestParser
         string? firstUser = null;
         string lastUser = string.Empty;
         bool hasAssistantTurn = false;
-        if (protocol == ChatProtocol.Responses && root["input"] is JsonValue { } plain
+        if (protocol == ChatProtocol.Responses && root[InputProperty] is JsonValue { } plain
             && plain.TryGetValue(out string? inputText) && inputText.Length > 0)
         {
             firstUser = lastUser = inputText;
         }
-        else if (root[protocol == ChatProtocol.Responses ? "input" : "messages"] is JsonArray items)
+        else if (root[protocol == ChatProtocol.Responses ? InputProperty : MessagesProperty] is JsonArray items)
         {
             foreach (JsonObject item in items.OfType<JsonObject>())
             {
-                string? role = ReadString(item["role"]);
-                string text = TextOf(item["content"]);
-                if (role == "assistant")
+                string? role = ReadString(item[RoleProperty]);
+                string text = TextOf(item[ContentProperty]);
+                if (role == AssistantRole)
                 {
                     hasAssistantTurn = true;
                 }
-                else if (role == "user" && text.Length > 0)
+                else if (role == UserRole && text.Length > 0)
                 {
                     firstUser ??= text;
                     lastUser = text;
@@ -60,9 +71,9 @@ internal static class ChatRequestParser
 
         return new ChatRequestInfo(
             root,
-            ReadString(root["model"]),
-            root["stream"] is JsonValue stream && stream.TryGetValue(out bool streaming) && streaming,
-            ReadString(root["previous_response_id"]),
+            ReadString(root[ModelProperty]),
+            root[StreamProperty] is JsonValue stream && stream.TryGetValue(out bool streaming) && streaming,
+            ReadString(root[PreviousResponseIdProperty]),
             lastUser,
             firstUser,
             hasAssistantTurn);
@@ -78,7 +89,7 @@ internal static class ChatRequestParser
     {
         JsonValue value when value.TryGetValue(out string? text) => text,
         JsonArray parts => string.Join("\n", parts.OfType<JsonObject>()
-            .Select(part => part["text"] is JsonValue t && t.TryGetValue(out string? s) ? s : null)
+            .Select(part => part[TextProperty] is JsonValue t && t.TryGetValue(out string? s) ? s : null)
             .Where(text => !string.IsNullOrEmpty(text))),
         _ => string.Empty
     };
