@@ -243,6 +243,44 @@ public sealed class RouterHostIntegrationTests : IClassFixture<RouterHostFixture
     }
 
     [RedisFact]
+    public async Task SharedRedis_ConcurrentIdenticalPromptsRequireAnExplicitSessionOnBothRouters()
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Redis"] = Environment.GetEnvironmentVariable("ROUTER_TEST_REDIS")
+        };
+        using var firstRouter = _fixture.CreateFactory(settings: settings);
+        using var secondRouter = _fixture.CreateFactory(settings: settings);
+        using var first = firstRouter.CreateClient();
+        using var second = secondRouter.CreateClient();
+        string prompt = Guid.NewGuid().ToString("N");
+
+        async Task<string> StartSession(HttpClient client)
+        {
+            using var request = CreateChatRequest(prompt);
+            using var response = await client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return response.Headers.GetValues("X-Session-Id").Single();
+        }
+
+        string[] sessions = await Task.WhenAll(StartSession(first), StartSession(second));
+        Assert.NotEqual(sessions[0], sessions[1]);
+        int before = _fixture.PrimaryEngine.ChatRequestCount;
+        foreach (var client in new[] { first, second })
+        {
+            using var request = CreateChatRequest(messages: [
+                new { role = "user", content = prompt },
+                new { role = "assistant", content = "ok" },
+                new { role = "user", content = "continue" }
+            ]);
+            using var response = await client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Contains("ambiguous-session", await response.Content.ReadAsStringAsync());
+        }
+        Assert.Equal(before, _fixture.PrimaryEngine.ChatRequestCount);
+    }
+
+    [RedisFact]
     public async Task SharedRedis_ContinuesSessionAcrossRouterRestartWithoutReselection()
     {
         var settings = ModelSettings();
