@@ -13,6 +13,8 @@ internal sealed class ChatSessionTracker(IConversationProviderResolver conversat
 {
     internal const string SessionHeader = "X-Session-Id";
     private const string ChatKeyPrefix = "chat:";
+    // Issued session IDs are never empty. Null still means no mapping.
+    private const string AmbiguousSessionId = "";
     private const string FingerprintKeyPrefix = "fp:";
 
     internal async Task<string?> FindSessionAsync(
@@ -32,8 +34,14 @@ internal sealed class ChatSessionTracker(IConversationProviderResolver conversat
         }
         if (info.HasAssistantTurn && info.FirstUserText != null)
         {
-            return await ResolveSessionAsync(context, Fingerprint(context, info), cancellationToken)
+            string? sessionId = await ResolveSessionAsync(context, Fingerprint(context, info), cancellationToken)
                 .ConfigureAwait(false);
+            if (sessionId == AmbiguousSessionId)
+            {
+                throw new AgentRoutingException(StatusCodes.Status409Conflict, RouterErrorCodes.AmbiguousSession,
+                    $"Multiple sessions have this first message. Provide the {SessionHeader} header.");
+            }
+            return sessionId;
         }
         return null;
     }
@@ -50,8 +58,16 @@ internal sealed class ChatSessionTracker(IConversationProviderResolver conversat
         }
         else if (!info.HasAssistantTurn && info.FirstUserText != null)
         {
-            await conversations.OverwriteAsync(context, Fingerprint(context, info), selection.ProviderId,
-                selection.AgentId!, selection.ConversationId!, cancellationToken).ConfigureAwait(false);
+            string key = Fingerprint(context, info);
+            // Bind is first-writer-wins across Router replicas. Once a second session
+            // shares this prefix, no writer may replace the ambiguity marker with a session.
+            var first = await conversations.BindAsync(context, key, selection.ProviderId, selection.AgentId!,
+                cancellationToken, selection.ConversationId).ConfigureAwait(false);
+            if (first.SessionId != selection.ConversationId)
+            {
+                await conversations.OverwriteAsync(context, key, selection.ProviderId, selection.AgentId!,
+                    AmbiguousSessionId, cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 

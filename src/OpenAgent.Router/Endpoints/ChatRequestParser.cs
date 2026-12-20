@@ -43,29 +43,40 @@ internal static class ChatRequestParser
                 RouterErrorCodes.InvalidRoutingRequest, "The request body must contain valid JSON");
         }
 
-        List<(string Role, string Text)> turns = [];
+        string? firstUser = null;
+        string lastUser = string.Empty;
+        bool hasAssistantTurn = false;
         if (protocol == ChatProtocol.Responses && root[InputProperty] is JsonValue { } plain
-            && plain.TryGetValue(out string? inputText))
+            && plain.TryGetValue(out string? inputText) && inputText.Length > 0)
         {
-            turns.Add((UserRole, inputText));
+            firstUser = lastUser = inputText;
         }
         else if (root[protocol == ChatProtocol.Responses ? InputProperty : MessagesProperty] is JsonArray items)
         {
             foreach (JsonObject item in items.OfType<JsonObject>())
             {
-                turns.Add((ReadString(item[RoleProperty]) ?? string.Empty, TextOf(item[ContentProperty])));
+                string? role = ReadString(item[RoleProperty]);
+                string text = TextOf(item[ContentProperty]);
+                if (role == AssistantRole)
+                {
+                    hasAssistantTurn = true;
+                }
+                else if (role == UserRole && text.Length > 0)
+                {
+                    firstUser ??= text;
+                    lastUser = text;
+                }
             }
         }
 
-        string? firstUser = turns.FirstOrDefault(turn => turn.Role == UserRole && turn.Text.Length > 0).Text;
         return new ChatRequestInfo(
             root,
             ReadString(root[ModelProperty]),
             root[StreamProperty] is JsonValue stream && stream.TryGetValue(out bool streaming) && streaming,
             ReadString(root[PreviousResponseIdProperty]),
-            turns.LastOrDefault(turn => turn.Role == UserRole && turn.Text.Length > 0).Text ?? string.Empty,
+            lastUser,
             firstUser,
-            turns.Any(turn => turn.Role == AssistantRole));
+            hasAssistantTurn);
     }
 
     private static string? ReadString(JsonNode? node) =>

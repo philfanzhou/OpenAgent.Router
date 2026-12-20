@@ -163,6 +163,22 @@ public sealed class RouterHostIntegrationTests : IClassFixture<RouterHostFixture
     }
 
     [Fact]
+    public async Task IdenticalPromptsWithoutIdempotencyKey_StartSeparateSessions()
+    {
+        using var factory = _fixture.CreateFactory();
+        using var client = factory.CreateClient();
+        int before = _fixture.PrimaryEngine.ChatRequestCount;
+
+        using var first = await client.SendAsync(CreateChatRequest("hello", model: "default"));
+        using var second = await client.SendAsync(CreateChatRequest("hello", model: "default"));
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        Assert.NotEqual(first.Headers.GetValues("X-Session-Id").Single(), second.Headers.GetValues("X-Session-Id").Single());
+        Assert.Equal(before + 2, _fixture.PrimaryEngine.ChatRequestCount);
+    }
+
+    [Fact]
     public async Task ExplicitAgent_IdempotentRetryReturnsSameSessionAndReachesDownstreamOnce()
     {
         using var factory = _fixture.CreateFactory(settings: ModelSettings());
@@ -247,6 +263,47 @@ public sealed class RouterHostIntegrationTests : IClassFixture<RouterHostFixture
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(["auto", "default", "finance"],
             body.RootElement.GetProperty("data").EnumerateArray().Select(model => model.GetProperty("id").GetString()));
+    }
+
+    [RedisFact]
+    public async Task SharedRedis_ConcurrentIdenticalPromptsRequireAnExplicitSessionOnBothRouters()
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Redis"] = Environment.GetEnvironmentVariable("ROUTER_TEST_REDIS")
+        };
+        using var firstRouter = _fixture.CreateFactory(settings: settings);
+        using var secondRouter = _fixture.CreateFactory(settings: settings);
+        using var first = firstRouter.CreateClient();
+        using var second = secondRouter.CreateClient();
+        string prompt = Guid.NewGuid().ToString("N");
+
+        async Task<string> StartSession(HttpClient client)
+        {
+            using var request = CreateChatRequest(prompt);
+            using var response = await client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return response.Headers.GetValues("X-Session-Id").Single();
+        }
+
+        string[] sessions = await Task.WhenAll(StartSession(first), StartSession(second));
+        Assert.NotEqual(sessions[0], sessions[1]);
+        int before = _fixture.PrimaryEngine.ChatRequestCount;
+        foreach (var client in new[] { first, second })
+        {
+            using var request = CreateChatRequest(messages: [
+                new { role = "user", content = prompt },
+                new { role = "assistant", content = "ok" },
+                new { role = "user", content = "continue" }
+            ]);
+            using var response = await client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            JsonElement error = body.RootElement.GetProperty("error");
+            Assert.Equal("ambiguous_session", error.GetProperty("code").GetString());
+            Assert.Contains("X-Session-Id", error.GetProperty("message").GetString());
+        }
+        Assert.Equal(before, _fixture.PrimaryEngine.ChatRequestCount);
     }
 
     [RedisFact]
