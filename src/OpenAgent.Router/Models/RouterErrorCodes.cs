@@ -9,6 +9,7 @@ internal static class RouterErrorCodes
     internal const string AgentIdConflict = "agent-id-conflict";
     internal const string AgentNotFound = "agent-not-found";
     internal const string AgentProviderUnavailable = "agent-provider-unavailable";
+    internal const string AmbiguousSession = "ambiguous-session";
     internal const string ConversationNotFound = "conversation-not-found";
     internal const string ConversationProviderMismatch = "conversation-provider-mismatch";
     internal const string InvalidTenant = "invalid-tenant";
