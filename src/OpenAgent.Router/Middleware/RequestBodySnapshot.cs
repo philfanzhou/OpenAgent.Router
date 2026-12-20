@@ -13,6 +13,7 @@ internal sealed record RequestBodySnapshot(
     string Digest)
 {
     private const string ItemKey = "RouterRequestBodySnapshot";
+    private const int RentBufferSize = 81920;
 
     internal static Task<RequestBodySnapshot> GetAsync(
         HttpContext context,
@@ -78,7 +79,7 @@ internal sealed record RequestBodySnapshot(
         }
 
         request.EnableBuffering();
-        byte[] rented = ArrayPool<byte>.Shared.Rent(81920);
+        byte[] rented = ArrayPool<byte>.Shared.Rent(RentBufferSize);
         using MemoryStream body = new();
         try
         {
@@ -188,6 +189,12 @@ internal sealed record RequestBodySnapshot(
 
 internal static class RouterCacheKeyFactory
 {
+    private const string AgentIdHeader = "X-Agent-Id";
+    private const string SessionIdHeader = "X-Session-Id";
+    private const string LlmProfileIdHeader = "X-OpenAgent-Llm-Profile-Id";
+    private const string IdempotencyKeyPrefix = "openagent:router:idempotency:v1:";
+    private const string QueryCacheKeyPrefix = "openagent:router:query-cache:v1:";
+
     internal static string GetRouteIdentity(HttpRequest request)
     {
         string query = string.Join(
@@ -208,9 +215,9 @@ internal static class RouterCacheKeyFactory
         string material = string.Join(
             '\n',
             snapshot.Digest,
-            request.Headers["X-Agent-Id"].ToString(),
-            request.Headers["X-Session-Id"].ToString(),
-            request.Headers["X-OpenAgent-Llm-Profile-Id"].ToString());
+            request.Headers[AgentIdHeader].ToString(),
+            request.Headers[SessionIdHeader].ToString(),
+            request.Headers[LlmProfileIdHeader].ToString());
         return Hash(material);
     }
 
@@ -218,19 +225,27 @@ internal static class RouterCacheKeyFactory
         string tenantId,
         string userId,
         string route,
-        string clientKey)
-    {
-        return $"openagent:router:idempotency:v1:{Hash(string.Join('\n', tenantId, userId, route, clientKey))}";
-    }
+        string clientKey) =>
+        BuildKey(IdempotencyKeyPrefix, tenantId, userId, route, clientKey);
 
     internal static string GetQueryKey(
         string tenantId,
         string userId,
         string route,
-        string requestDigest)
-    {
-        return $"openagent:router:query-cache:v1:{Hash(string.Join('\n', tenantId, userId, route, requestDigest))}";
-    }
+        string requestDigest) =>
+        BuildKey(QueryCacheKeyPrefix, tenantId, userId, route, requestDigest);
+
+    /// <summary>
+    /// Both keys hash the same tenant/user/route triple plus one discriminator, so the
+    /// assembly order is fixed in a single place.
+    /// </summary>
+    private static string BuildKey(
+        string prefix,
+        string tenantId,
+        string userId,
+        string route,
+        string discriminator) =>
+        prefix + Hash(string.Join('\n', tenantId, userId, route, discriminator));
 
     private static string Hash(string value)
     {

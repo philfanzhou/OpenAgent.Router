@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
@@ -95,6 +96,40 @@ public class AgentForwarderTests
 
         Assert.Empty(healthTracker.Failures);
         Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(ForwarderError.RequestTimedOut, StatusCodes.Status504GatewayTimeout)]
+    [InlineData(ForwarderError.Request, StatusCodes.Status503ServiceUnavailable)]
+    public async Task ForwardAsync_TransportFailure_PreservesSdkErrorAndTrace(
+        ForwarderError error, int expectedStatus)
+    {
+        RecordingProvider provider = new()
+        {
+            Target = new AgentForwardingTarget(
+                "http://localhost:5208", new Uri("http://localhost:5208/v1/chat/completions"))
+        };
+        using ServiceProvider services = new ServiceCollection()
+            .AddSingleton<IAgentUserContext>(new AgentUserContext { UserId = "user-1", IsAuthenticated = true })
+            .BuildServiceProvider();
+        DefaultHttpContext context = new() { RequestServices = services, TraceIdentifier = "trace-1" };
+        context.Request.Path = "/v1/chat/completions";
+        context.Response.Body = new MemoryStream();
+        RecordingEndpointHealthTracker health = new();
+        using AgentForwarder forwarder = new(
+            new FixedResultForwarder(error), NullLogger<AgentForwarder>.Instance,
+            health, new ConfigurationBuilder().Build());
+
+        await forwarder.ForwardAsync(
+            context, provider, ChatProtocol.ChatCompletions, true, "session-1", CancellationToken.None);
+
+        Assert.Equal(expectedStatus, context.Response.StatusCode);
+        Assert.Equal("http://localhost:5208", Assert.Single(health.Failures));
+        context.Response.Body.Position = 0;
+        using JsonDocument body = await JsonDocument.ParseAsync(context.Response.Body);
+        JsonElement failure = body.RootElement.GetProperty("error");
+        Assert.Equal("server_error", failure.GetProperty("type").GetString());
+        Assert.Equal(System.Diagnostics.Activity.Current?.Id ?? "trace-1", failure.GetProperty("trace_id").GetString());
     }
 
     private sealed class FixedResultForwarder(ForwarderError result) : IHttpForwarder

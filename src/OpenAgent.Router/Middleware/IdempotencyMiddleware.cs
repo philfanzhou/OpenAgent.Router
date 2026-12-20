@@ -90,7 +90,7 @@ internal sealed class IdempotencyMiddleware(
                 exception,
                 RouterRequestMetadata.GetAction(context),
                 clientKey,
-                Activity.Current?.Id ?? context.TraceIdentifier);
+                CurrentTraceId(context));
             await WriteProblemAsync(context, StatusCodes.Status503ServiceUnavailable,
                 "Idempotency storage is unavailable.").ConfigureAwait(false);
             return;
@@ -99,7 +99,7 @@ internal sealed class IdempotencyMiddleware(
         if (acquisition.Status == IdempotencyAcquireStatus.Completed
             && acquisition.Response != null)
         {
-            if (acquisition.Response.RoutingHeaders?.TryGetValue("X-Session-Id", out string? id) == true
+            if (acquisition.Response.RoutingHeaders?.TryGetValue(ChatSessionTracker.SessionHeader, out string? id) == true
                 && context.RequestServices?.GetService<IAgentSelectionService>() is { } selectionService)
             {
                 try
@@ -119,7 +119,7 @@ internal sealed class IdempotencyMiddleware(
                 clientKey,
                 userContext.UserId,
                 tenantId,
-                Activity.Current?.Id ?? context.TraceIdentifier);
+                CurrentTraceId(context));
             RouterMeter.RecordCacheHit("idempotency");
             await ReplayAsync(context, acquisition.Response).ConfigureAwait(false);
             return;
@@ -214,12 +214,15 @@ internal sealed class IdempotencyMiddleware(
                     exception,
                     RouterRequestMetadata.GetAction(context),
                     clientKey,
-                    Activity.Current?.Id ?? context.TraceIdentifier);
+                    CurrentTraceId(context));
             }
 
             await ReleaseSafelyAsync(store, storageKey, requestDigest, ownerToken).ConfigureAwait(false);
         }
     }
+
+    private static string CurrentTraceId(HttpContext context) =>
+        Activity.Current?.Id ?? context.TraceIdentifier;
 
     private static async Task ReplayAsync(HttpContext context, CachedResponse response)
     {
@@ -234,7 +237,12 @@ internal sealed class IdempotencyMiddleware(
     }
 
     private static Dictionary<string, string> GetRoutingHeaders(HttpContext context) =>
-        new[] { "X-Session-Id", "X-Chat-Id", "X-OpenAgent-Selected-Agent-Id" }
+        new[]
+        {
+            ChatSessionTracker.SessionHeader,
+            ChatEndpointHandler.ChatHeader,
+            ChatEndpointHandler.SelectedAgentHeader
+        }
             .Where(name => context.Response.Headers.ContainsKey(name))
             .ToDictionary(name => name, name => context.Response.Headers[name].ToString());
 

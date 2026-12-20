@@ -13,8 +13,10 @@ namespace OpenAgent.Router.Endpoints;
 internal static class ChatEndpointHandler
 {
     internal const string ChatHeader = "X-Chat-Id";
+    internal const string SelectedAgentHeader = "X-OpenAgent-Selected-Agent-Id";
     private const string AutoModel = "auto";
     private const int MaxBodyBytes = 32 * 1024 * 1024;
+    private const int ReadChunkSize = 81920;
 
     internal static async Task<IResult> HandleAsync(
         ChatProtocol protocol,
@@ -45,6 +47,7 @@ internal static class ChatEndpointHandler
         {
             info = ChatRequestParser.Parse(protocol, await ReadBodyAsync(context.Request, cancellationToken)
                 .ConfigureAwait(false));
+            RouterMeter.RecordRequest(info.Stream);
             string? sessionId = await sessions.FindSessionAsync(requestContext, info,
                 context.Request.Headers[ChatSessionTracker.SessionHeader].FirstOrDefault(), cancellationToken)
                 .ConfigureAwait(false);
@@ -64,21 +67,21 @@ internal static class ChatEndpointHandler
         }
         catch (AgentRoutingException exception)
         {
-            return RouterProblem.Result(RouterProblem.From(exception, context));
+            return RouterProblem.FromException(exception, context);
         }
         if (selection == null)
         {
-            return RouterProblem.Result(RouterProblem.From(new AgentRoutingException(
+            return RouterProblem.FromException(new AgentRoutingException(
                 StatusCodes.Status503ServiceUnavailable,
                 RouterErrorCodes.NoAgentAvailable,
-                "No Agent could be selected"), context));
+                "No Agent could be selected"), context);
         }
         if (!providers.TryGet(selection.ProviderId, out IAgentProvider? provider) || provider == null)
         {
-            return RouterProblem.Result(RouterProblem.From(new AgentRoutingException(
+            return RouterProblem.FromException(new AgentRoutingException(
                 StatusCodes.Status503ServiceUnavailable,
                 RouterErrorCodes.AgentProviderUnavailable,
-                "Agent Provider is unavailable"), context));
+                "Agent Provider is unavailable"), context);
         }
 
         string sessionIdOut = selection.ConversationId!;
@@ -110,14 +113,14 @@ internal static class ChatEndpointHandler
     {
         context.Response.Headers[ChatSessionTracker.SessionHeader] = sessionId;
         context.Response.Headers[ChatHeader] = chatId;
-        context.Response.Headers["X-OpenAgent-Selected-Agent-Id"] = agentId;
+        context.Response.Headers[SelectedAgentHeader] = agentId;
     }
 
     private static async Task<byte[]> ReadBodyAsync(HttpRequest request, CancellationToken cancellationToken)
     {
         if (request.Body.CanSeek) request.Body.Position = 0;
         using MemoryStream buffer = new();
-        byte[] chunk = new byte[81920];
+        byte[] chunk = new byte[ReadChunkSize];
         int read;
         while ((read = await request.Body.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
         {

@@ -11,6 +11,8 @@ internal sealed class ConversationProviderStore(
     IDistributedCache cache,
     IConnectionMultiplexer? redis = null) : IConversationProviderStore
 {
+    private const int FallbackRetentionDays = 30;
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly SemaphoreSlim _memoryGate = new(1, 1);
 
@@ -70,7 +72,7 @@ internal sealed class ConversationProviderStore(
 
     private static TimeSpan GetTimeToLive(ConversationProviderAffinity affinity)
     {
-        TimeSpan remaining = (affinity.ExpiresAt ?? DateTimeOffset.UtcNow.AddDays(30)) - DateTimeOffset.UtcNow;
+        TimeSpan remaining = (affinity.ExpiresAt ?? DateTimeOffset.UtcNow.AddDays(FallbackRetentionDays)) - DateTimeOffset.UtcNow;
         return remaining > TimeSpan.Zero ? remaining : TimeSpan.FromMilliseconds(1);
     }
 
