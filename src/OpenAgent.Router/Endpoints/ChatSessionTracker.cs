@@ -13,6 +13,8 @@ internal sealed class ChatSessionTracker(IConversationProviderResolver conversat
 {
     internal const string SessionHeader = "X-Session-Id";
     private const string ChatKeyPrefix = "chat:";
+    // Issued session IDs are never empty. Null still means no mapping.
+    private const string AmbiguousSessionId = "";
     private const string FingerprintKeyPrefix = "fp:";
 
     internal async Task<string?> FindSessionAsync(
@@ -25,21 +27,21 @@ internal sealed class ChatSessionTracker(IConversationProviderResolver conversat
         }
         if (info.PreviousResponseId != null)
         {
-            ConversationProviderAffinity? chat = await conversations.TryResolveAsync(
-                context, ChatKeyPrefix + info.PreviousResponseId, cancellationToken).ConfigureAwait(false);
-            return chat?.SessionId ?? throw new AgentRoutingException(StatusCodes.Status404NotFound,
+            string? sessionId = await ResolveSessionAsync(context, ChatKey(info.PreviousResponseId), cancellationToken)
+                .ConfigureAwait(false);
+            return sessionId ?? throw new AgentRoutingException(StatusCodes.Status404NotFound,
                 RouterErrorCodes.ConversationNotFound, "The previous response was not found");
         }
         if (info.HasAssistantTurn && info.FirstUserText != null)
         {
-            var match = await conversations.TryResolveAsync(context, Fingerprint(context, info), cancellationToken)
+            string? sessionId = await ResolveSessionAsync(context, Fingerprint(context, info), cancellationToken)
                 .ConfigureAwait(false);
-            if (match?.SessionId == string.Empty)
+            if (sessionId == AmbiguousSessionId)
             {
                 throw new AgentRoutingException(StatusCodes.Status409Conflict, RouterErrorCodes.AmbiguousSession,
                     $"Multiple sessions have this first message. Provide the {SessionHeader} header.");
             }
-            return match?.SessionId;
+            return sessionId;
         }
         return null;
     }
@@ -51,7 +53,7 @@ internal sealed class ChatSessionTracker(IConversationProviderResolver conversat
     {
         if (protocol == ChatProtocol.Responses)
         {
-            await conversations.BindAsync(context, ChatKeyPrefix + chatId, selection.ProviderId,
+            await conversations.BindAsync(context, ChatKey(chatId), selection.ProviderId,
                 selection.AgentId!, cancellationToken, selection.ConversationId).ConfigureAwait(false);
         }
         else if (!info.HasAssistantTurn && info.FirstUserText != null)
@@ -64,9 +66,19 @@ internal sealed class ChatSessionTracker(IConversationProviderResolver conversat
             if (first.SessionId != selection.ConversationId)
             {
                 await conversations.OverwriteAsync(context, key, selection.ProviderId, selection.AgentId!,
-                    string.Empty, cancellationToken).ConfigureAwait(false);
+                    AmbiguousSessionId, cancellationToken).ConfigureAwait(false);
             }
         }
+    }
+
+    private static string ChatKey(string chatId) => ChatKeyPrefix + chatId;
+
+    private async Task<string?> ResolveSessionAsync(
+        AgentProviderRequestContext context, string key, CancellationToken cancellationToken)
+    {
+        ConversationProviderAffinity? affinity = await conversations.TryResolveAsync(context, key, cancellationToken)
+            .ConfigureAwait(false);
+        return affinity?.SessionId;
     }
 
     private static string Fingerprint(AgentProviderRequestContext context, ChatRequestInfo info) =>

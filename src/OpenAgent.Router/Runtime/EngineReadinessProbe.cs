@@ -6,6 +6,12 @@ namespace OpenAgent.Router;
 
 internal sealed class EngineReadinessProbe : IEngineReadinessProbe, IDisposable
 {
+    private const string ReadinessPathConfigKey = "RouterSettings:ServiceDiscovery:ReadinessPath";
+    private const string ReadinessTimeoutConfigKey = "RouterSettings:ServiceDiscovery:ReadinessTimeoutMs";
+    private const string DefaultReadinessPath = "/ready";
+    private const int DefaultReadinessTimeoutMs = 2000;
+    private const int MinReadinessTimeoutMs = 100;
+
     private readonly HttpMessageInvoker _client;
     private readonly ILogger<EngineReadinessProbe> _logger;
     private readonly string _path;
@@ -17,9 +23,9 @@ internal sealed class EngineReadinessProbe : IEngineReadinessProbe, IDisposable
     {
         _logger = logger;
         _path = NormalizePath(configuration[
-            "RouterSettings:ServiceDiscovery:ReadinessPath"] ?? "/ready");
+            ReadinessPathConfigKey] ?? DefaultReadinessPath);
         _timeout = TimeSpan.FromMilliseconds(Math.Max(configuration.GetValue(
-            "RouterSettings:ServiceDiscovery:ReadinessTimeoutMs", 2000), 100));
+            ReadinessTimeoutConfigKey, DefaultReadinessTimeoutMs), MinReadinessTimeoutMs));
         _client = new HttpMessageInvoker(HttpClientSecurity.CreateSocketsHttpHandler(
             configuration,
             _timeout));
