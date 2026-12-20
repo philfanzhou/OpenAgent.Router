@@ -6,6 +6,7 @@
 
 - [部署、配置与请求协议](docs/deployment.md)
 - [API 调用指南](docs/api-usage.md)
+- [版本与发布](docs/releasing.md)
 - [需求、架构分析与已确认决策](docs/router-deployment-and-agent-selection.md)
 - [服务发现、限流与运维](docs/router.md)
 
