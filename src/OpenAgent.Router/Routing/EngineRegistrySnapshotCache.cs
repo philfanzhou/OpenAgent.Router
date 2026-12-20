@@ -10,6 +10,8 @@ public sealed class EngineRegistrySnapshotCache : BackgroundService
 {
     internal const string RegistryIndexKey = "engine:registry:index";
 
+    private const int MaxPort = 65535;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
@@ -203,7 +205,7 @@ public sealed class EngineRegistrySnapshotCache : BackgroundService
         entry != null &&
         string.Equals(entry.EngineId, expectedEngineId, StringComparison.Ordinal) &&
         !string.IsNullOrWhiteSpace(entry.Host) &&
-        entry.Port is > 0 and <= 65535;
+        entry.Port is > 0 and <= MaxPort;
 
     private static string[] NormalizeTags(IEnumerable<string>? values) =>
         values?

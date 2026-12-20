@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using OpenAgent.Contracts.Configuration;
-using OpenAgent.Contracts.Routing;
 using OpenAgent.Router.Hosting;
 using OpenAgent.Router.Models;
 using OpenAgent.Router.Observability;

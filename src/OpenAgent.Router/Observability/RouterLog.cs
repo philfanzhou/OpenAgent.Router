@@ -54,12 +54,6 @@ internal static partial class RouterLog
 
     #region --- AgentVisibilityService ---
 
-    [LoggerMessage(EventId = 3007, Level = LogLevel.Warning, Message = "Failed to get published agent IDs via Redis")]
-    public static partial void GetPublishedAgentIdsFailed(ILogger logger, Exception exception);
-
-    [LoggerMessage(EventId = 3008, Level = LogLevel.Warning, Message = "Failed to get agent config for {AgentId} via Redis")]
-    public static partial void GetAgentConfigFailed(ILogger logger, Exception exception, string agentId);
-
     [LoggerMessage(EventId = 3009, Level = LogLevel.Warning, Message = "Failed to read ACL entry for {AgentId} via Redis")]
     public static partial void ReadAclEntryFailed(ILogger logger, Exception exception, string agentId);
 

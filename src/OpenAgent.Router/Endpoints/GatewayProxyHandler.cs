@@ -3,7 +3,7 @@ using OpenAgent.Contracts.Requests;
 using OpenAgent.Contracts.Security;
 using OpenAgent.Router.Hosting.Errors;
 using OpenAgent.Router.Observability;
-using OpenAgent.Router.Models;
+using OpenAgent.Router.Middleware;
 using Yarp.ReverseProxy.Forwarder;
 
 namespace OpenAgent.Router.Endpoints;
@@ -17,32 +17,24 @@ internal static class GatewayProxyHandler
         IRouteTable routeTable,
         ILogger logger,
         HttpMessageInvoker httpClient,
-        ForwarderRequestConfig requestConfig,
-        bool requireAuthentication)
+        ForwarderRequestConfig requestConfig)
     {
-        if (requireAuthentication && !userContext.IsAuthenticated)
+        if (!userContext.IsAuthenticated)
         {
             return TypedResults.Problem(AgentProblemDetails.AuthenticationRequired(
                 "Authentication is required.", context));
         }
 
-        string? tenantId = userContext.IsAuthenticated
-            ? userContext.TenantId
-            : null;
-        string? conversationId = userContext.IsAuthenticated
-            ? context.Request.Headers["X-Conversation-Id"].FirstOrDefault()
-            : null;
+        string? tenantId = userContext.TenantId;
+        string? conversationId = context.Request.Headers[RouterCachePolicy.ConversationHeader].FirstOrDefault();
         string? targetEndpoint = routeTable.GetTargetEndpoint("chat", tenantId, conversationId);
         if (string.IsNullOrWhiteSpace(targetEndpoint))
         {
-            return TypedResults.Problem(AgentProblemDetails.Create(
-                $"{AgentProblemDetails.TypePrefix}/no-engine-available",
+            return ServiceUnavailableProblem(
+                context,
+                "no-engine-available",
                 "NoEngineAvailable",
-                StatusCodes.Status503ServiceUnavailable,
-                "No Engine is available to serve this request.",
-                context.Request.Path,
-                AgentProblemDetails.ResolveTraceId(context),
-                ("errorCode", (int)AgentErrorCode.DependencyUnavailable)));
+                "No Engine is available to serve this request.");
         }
 
         string targetUrl = $"{targetEndpoint.TrimEnd('/')}{context.Request.Path}{context.Request.QueryString}";
@@ -56,7 +48,9 @@ internal static class GatewayProxyHandler
                 httpClient,
                 requestConfig,
                 (_, proxyRequest) => ForwardingContextBuilder.ApplyAsync(
-                    proxyRequest, new Uri(targetUrl), traceId)).ConfigureAwait(false);
+                    proxyRequest,
+                    new Uri(targetUrl),
+                    traceId)).ConfigureAwait(false);
         }
         catch
         {
@@ -84,13 +78,25 @@ internal static class GatewayProxyHandler
             tenantId,
             traceId);
         RouterMeter.RecordForwardingFailure("other", error.ToString());
-        return TypedResults.Problem(AgentProblemDetails.Create(
-            $"{AgentProblemDetails.TypePrefix}/forwarding-failed",
+        return ServiceUnavailableProblem(
+            context,
+            "forwarding-failed",
             "ForwardingFailed",
+            $"Forwarding to the Engine failed ({error}).");
+    }
+
+    private static IResult ServiceUnavailableProblem(
+        HttpContext context,
+        string errorType,
+        string title,
+        string detail) =>
+        TypedResults.Problem(AgentProblemDetails.Create(
+            $"{AgentProblemDetails.TypePrefix}/{errorType}",
+            title,
             StatusCodes.Status503ServiceUnavailable,
-            $"Forwarding to the Engine failed ({error}).",
+            detail,
             context.Request.Path,
             AgentProblemDetails.ResolveTraceId(context),
             ("errorCode", (int)AgentErrorCode.DependencyUnavailable)));
-    }
+
 }

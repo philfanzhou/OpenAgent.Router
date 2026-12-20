@@ -10,9 +10,9 @@ internal static class ForwardingErrorHandler
 {
     /// <summary>
     /// Standard SDKs only understand the downstream's own error shape, so a failure that happens
-    /// after the response has started is left as a cut stream; before that it is a plain problem response.
+    /// after the response has started leaves the stream untouched. Otherwise use the endpoint error format.
     /// </summary>
-    internal static IResult HandleChatError(
+    internal static Task WriteChatErrorAsync(
         HttpContext context,
         string action,
         ForwarderError error,
@@ -30,18 +30,25 @@ internal static class ForwardingErrorHandler
         RouterMeter.RecordForwardingFailure(action, error.ToString());
         if (context.Response.HasStarted)
         {
-            return Results.Empty;
+            return Task.CompletedTask;
         }
 
         bool timedOut = error == ForwarderError.RequestTimedOut;
-        return RouterProblem.Result(AgentProblemDetails.Create(
-            $"{AgentProblemDetails.TypePrefix}/{(timedOut ? "gateway-timeout" : "service-unavailable")}",
-            timedOut ? "GatewayTimeout" : "ServiceUnavailable",
-            timedOut ? StatusCodes.Status504GatewayTimeout : StatusCodes.Status503ServiceUnavailable,
-            timedOut ? "The request to the agent timed out. Please try again later."
-                : "The agent is temporarily unavailable.",
+        string problemType = timedOut ? "gateway-timeout" : "service-unavailable";
+        string problemTitle = timedOut ? "GatewayTimeout" : "ServiceUnavailable";
+        int problemStatus = timedOut
+            ? StatusCodes.Status504GatewayTimeout
+            : StatusCodes.Status503ServiceUnavailable;
+        string problemDetail = timedOut
+            ? "The request to the agent timed out. Please try again later."
+            : "The agent is temporarily unavailable.";
+        return RouterProblem.WriteAsync(context, AgentProblemDetails.Create(
+            $"{AgentProblemDetails.TypePrefix}/{problemType}",
+            problemTitle,
+            problemStatus,
+            problemDetail,
             context.Request.Path,
             traceId,
-            ("errorCode", (int)AgentErrorCode.DependencyUnavailable)));
+            ("errorCode", (int)AgentErrorCode.DependencyUnavailable)), context.RequestAborted);
     }
 }
