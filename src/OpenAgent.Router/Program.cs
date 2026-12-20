@@ -28,7 +28,6 @@ builder.Services.AddAgentHost(builder.Configuration, options =>
     options.OpenTelemetrySource = "OpenAgent.Router";
 });
 
-builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient(EngineApiKeyIdentityResolver.ClientName);
 builder.Services.AddScoped<IThirdPartyApiKeyIdentityResolver, EngineApiKeyIdentityResolver>();
 builder.Services.AddAuthorization();
