@@ -31,25 +31,15 @@ internal static class CacheMiddlewareTestHelper
         return context;
     }
 
-    internal static RouterCacheSettings CreateSettings(
-        IReadOnlyDictionary<string, string?>? overrides = null)
+    internal static RouterCacheSettings CreateSettings()
     {
         Dictionary<string, string?> values = new()
         {
             ["RouterSettings:Caching:MaxRequestBodyBytes"] = "1048576",
             ["RouterSettings:Caching:MaxResponseBodyBytes"] = "4194304",
             ["RouterSettings:Caching:IdempotencyTtlSeconds"] = "3600",
-            ["RouterSettings:Caching:IdempotencyPendingTtlSeconds"] = "30",
-            ["RouterSettings:Caching:QueryTtlSeconds"] = "300"
+            ["RouterSettings:Caching:IdempotencyPendingTtlSeconds"] = "30"
         };
-        if (overrides != null)
-        {
-            foreach (KeyValuePair<string, string?> pair in overrides)
-            {
-                values[pair.Key] = pair.Value;
-            }
-        }
-
         IConfiguration configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(values)
             .Build();
