@@ -35,7 +35,7 @@ internal sealed class RedisServiceDiscoveryRouteTable : IRouteTable
         try
         {
             EngineRegistryEntry[] eligibleEngines = _snapshotCache.Snapshot
-                .Where(entry => Supports(entry.Intents, intent, allowEmpty: true))
+                .Where(entry => SupportsIntent(entry.Intents, intent))
                 .Where(entry => _healthTracker.IsAvailable(BuildEndpoint(entry)))
                 .OrderBy(entry => entry.Load)
                 .ThenBy(entry => entry.EngineId, StringComparer.Ordinal)
@@ -92,23 +92,9 @@ internal sealed class RedisServiceDiscoveryRouteTable : IRouteTable
         return selectedEngine;
     }
 
-    private static bool Supports(
-        IReadOnlyCollection<string> advertisedValues,
-        string? requestedValue,
-        bool allowEmpty)
-    {
-        if (string.IsNullOrWhiteSpace(requestedValue))
-        {
-            return true;
-        }
-
-        if (advertisedValues.Count == 0)
-        {
-            return allowEmpty;
-        }
-
-        return advertisedValues.Contains(requestedValue.Trim(), StringComparer.OrdinalIgnoreCase);
-    }
+    private static bool SupportsIntent(IReadOnlyCollection<string> advertisedIntents, string? intent) =>
+        string.IsNullOrWhiteSpace(intent) || advertisedIntents.Count == 0 ||
+        advertisedIntents.Contains(intent.Trim(), StringComparer.OrdinalIgnoreCase);
 
     private static string BuildEndpoint(EngineRegistryEntry entry) =>
         $"{EndpointScheme}{entry.Host}:{entry.Port}";

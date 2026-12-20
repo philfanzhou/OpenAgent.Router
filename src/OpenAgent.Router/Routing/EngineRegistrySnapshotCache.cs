@@ -160,9 +160,7 @@ public sealed class EngineRegistrySnapshotCache : BackgroundService
                 .ConfigureAwait(false);
         }
 
-        return healthyEngines
-            .OrderBy(entry => entry.EngineId, StringComparer.Ordinal)
-            .ToArray();
+        return healthyEngines.ToArray();
     }
 
     private async Task RemoveStaleMembersAsync(
