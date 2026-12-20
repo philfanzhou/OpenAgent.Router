@@ -7,7 +7,6 @@ internal sealed class RouterCacheSettings
     private const string MaxResponseBodyBytesKey = "MaxResponseBodyBytes";
     private const string IdempotencyTtlSecondsKey = "IdempotencyTtlSeconds";
     private const string IdempotencyPendingTtlSecondsKey = "IdempotencyPendingTtlSeconds";
-    private const string QueryTtlSecondsKey = "QueryTtlSeconds";
     private const int DefaultMaxRequestBodyBytes = 1024 * 1024;
     private const int DefaultMaxResponseBodyBytes = 4 * 1024 * 1024;
     private const int MinBodyBytes = 1024;
@@ -19,9 +18,6 @@ internal sealed class RouterCacheSettings
     private const int DefaultIdempotencyPendingTtlSeconds = 120;
     private const int MinIdempotencyPendingTtlSeconds = 5;
     private const int MaxIdempotencyPendingTtlSeconds = 15 * 60;
-    private const int DefaultQueryTtlSeconds = 300;
-    private const int MinQueryTtlSeconds = 1;
-    private const int MaxQueryTtlSeconds = 24 * 60 * 60;
 
     internal RouterCacheSettings(IConfiguration configuration)
     {
@@ -42,10 +38,6 @@ internal sealed class RouterCacheSettings
             section.GetValue(IdempotencyPendingTtlSecondsKey, DefaultIdempotencyPendingTtlSeconds),
             MinIdempotencyPendingTtlSeconds,
             MaxIdempotencyPendingTtlSeconds));
-        QueryTimeToLive = TimeSpan.FromSeconds(Math.Clamp(
-            section.GetValue(QueryTtlSecondsKey, DefaultQueryTtlSeconds),
-            MinQueryTtlSeconds,
-            MaxQueryTtlSeconds));
     }
 
     internal int MaxRequestBodyBytes { get; }
@@ -55,6 +47,4 @@ internal sealed class RouterCacheSettings
     internal TimeSpan IdempotencyTimeToLive { get; }
 
     internal TimeSpan IdempotencyPendingTimeToLive { get; }
-
-    internal TimeSpan QueryTimeToLive { get; }
 }

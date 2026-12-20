@@ -24,11 +24,8 @@ public sealed class EngineRegistrySnapshotCache : BackgroundService
     private readonly ServiceDiscoverySettings _settings;
     private volatile IReadOnlyList<EngineRegistryEntry> _snapshot = Array.Empty<EngineRegistryEntry>();
     private DateTimeOffset? _lastSuccessfulRefresh;
-    private volatile bool _isRedisAvailable;
 
     public IReadOnlyList<EngineRegistryEntry> Snapshot => _snapshot;
-    public bool IsRedisAvailable => _isRedisAvailable;
-    public DateTimeOffset? LastSuccessfulRefresh => _lastSuccessfulRefresh;
 
     public EngineRegistrySnapshotCache(
         IConnectionMultiplexer? redis,
@@ -67,7 +64,6 @@ public sealed class EngineRegistrySnapshotCache : BackgroundService
             IReadOnlyList<EngineRegistryEntry> engines = await LoadHealthyEnginesAsync(
                 cancellationToken).ConfigureAwait(false);
             _snapshot = engines;
-            _isRedisAvailable = true;
             _lastSuccessfulRefresh = _timeProvider.GetUtcNow();
             RouterMeter.RecordDiscoveryRefresh("success", engines.Count);
         }
@@ -77,7 +73,6 @@ public sealed class EngineRegistrySnapshotCache : BackgroundService
         }
         catch (Exception ex)
         {
-            _isRedisAvailable = false;
             RouterMeter.RecordDiscoveryRefresh("redis_error", _snapshot.Count);
             RouterLog.RefreshSnapshotUnavailable(_logger, ex, _settings.RedisFailureMode.ToString());
 
@@ -165,9 +160,7 @@ public sealed class EngineRegistrySnapshotCache : BackgroundService
                 .ConfigureAwait(false);
         }
 
-        return healthyEngines
-            .OrderBy(entry => entry.EngineId, StringComparer.Ordinal)
-            .ToArray();
+        return healthyEngines.ToArray();
     }
 
     private async Task RemoveStaleMembersAsync(

@@ -156,6 +156,22 @@ public sealed class RouterHostIntegrationTests : IClassFixture<RouterHostFixture
     }
 
     [Fact]
+    public async Task IdenticalPromptsWithoutIdempotencyKey_StartSeparateSessions()
+    {
+        using var factory = _fixture.CreateFactory();
+        using var client = factory.CreateClient();
+        int before = _fixture.PrimaryEngine.ChatRequestCount;
+
+        using var first = await client.SendAsync(CreateChatRequest("hello", model: "default"));
+        using var second = await client.SendAsync(CreateChatRequest("hello", model: "default"));
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        Assert.NotEqual(first.Headers.GetValues("X-Session-Id").Single(), second.Headers.GetValues("X-Session-Id").Single());
+        Assert.Equal(before + 2, _fixture.PrimaryEngine.ChatRequestCount);
+    }
+
+    [Fact]
     public async Task ExplicitAgent_IdempotentRetryReturnsSameSessionAndReachesDownstreamOnce()
     {
         using var factory = _fixture.CreateFactory(settings: ModelSettings());
