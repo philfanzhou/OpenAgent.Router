@@ -162,13 +162,14 @@ public class ChatEndpointHandlerTests
         }
         int calls = forwarder.CallCount;
         var ambiguous = CreateContext(followup);
+        ambiguous.Request.Path = ChatProtocols.Path(protocol);
         var result = await HandleAsync(protocol, ambiguous, new StubSelection(null), forwarder, Authenticated, tracker);
         await result.ExecuteAsync(ambiguous);
         Assert.Equal(409, ambiguous.Response.StatusCode);
         Assert.Equal(calls, forwarder.CallCount);
         ambiguous.Response.Body.Position = 0;
         string error = await new StreamReader(ambiguous.Response.Body).ReadToEndAsync();
-        Assert.Contains("ambiguous-session", error);
+        Assert.Contains("ambiguous_session", error);
         Assert.Contains("X-Session-Id", error);
 
         foreach (string id in new[] { "a", "b" })

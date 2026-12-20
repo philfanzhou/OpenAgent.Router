@@ -291,7 +291,10 @@ public sealed class RouterHostIntegrationTests : IClassFixture<RouterHostFixture
             ]);
             using var response = await client.SendAsync(request);
             Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-            Assert.Contains("ambiguous-session", await response.Content.ReadAsStringAsync());
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            JsonElement error = body.RootElement.GetProperty("error");
+            Assert.Equal("ambiguous_session", error.GetProperty("code").GetString());
+            Assert.Contains("X-Session-Id", error.GetProperty("message").GetString());
         }
         Assert.Equal(before, _fixture.PrimaryEngine.ChatRequestCount);
     }
